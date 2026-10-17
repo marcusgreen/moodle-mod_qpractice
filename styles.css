@@ -113,3 +113,22 @@
 .form-autocomplete-selection .qp-catopt-path::before {
     content: "— ";
 }
+
+/* Session summary page. */
+.qpractice-summary .qpractice-stat-value{
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+.qpractice-summary .qpractice-stat-of{
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--bs-secondary-color, #6c757d);
+}
+.qpractice-summary .qpractice-percent-col{
+    min-width: 10rem;
+}
+.qpractice-summary .qpractice-percent{
+    min-width: 3rem;
+    text-align: right;
+}

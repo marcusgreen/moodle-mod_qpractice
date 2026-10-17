@@ -31,28 +31,64 @@
  */
 class mod_qpractice_renderer extends plugin_renderer_base {
     /**
-     * shown at the end of a session
+     * The summary page for a session: headline figures, the score in each category,
+     * and buttons to resume or finish the session and to see the categories covered.
      *
-     * @param int $sessionid
-     * @return void
+     * Answered counts the finished questions in the usage (the question on screen when
+     * the student stopped is still in progress), as on the attempt page. The percentage
+     * is marks obtained out of marks available, as in the category breakdown.
+     *
+     * @param stdClass $session The qpractice_session record.
+     * @param stdClass $cm The course module.
+     * @param bool $canact True if the viewer may resume or finish the session.
+     * @return string Rendered HTML.
      */
-    public function summary_table(int $sessionid) {
-        global $DB;
+    public function summary_page(stdClass $session, stdClass $cm, bool $canact): string {
+        $quba = question_engine::load_questions_usage_by_activity($session->questionusageid);
 
-        $session = $DB->get_record('qpractice_session', ['id' => $sessionid]);
-        $table = new html_table();
-        $table->attributes['class'] = 'generaltable qpracticesummaryofattempt boxaligncenter';
-        $table->caption = get_string('pastsessions', 'qpractice');
-        $table->head = [get_string('totalquestions', 'qpractice'), get_string('totalmarks', 'qpractice')];
-        $table->align = ['left', 'left'];
-        $table->size = ['', ''];
-        $table->data = [];
-        $table->data[] = [$session->totalnoofquestions, $session->marksobtained . '/' . $session->totalmarks];
-        echo html_writer::table($table);
+        $answered = 0;
+        foreach ($quba->get_slots() as $slot) {
+            if ($quba->get_question_state($slot)->is_finished()) {
+                $answered++;
+            }
+        }
+
+        $categories = [];
+        foreach ($this->category_breakdown($quba) as $row) {
+            $categories[] = [
+                'name' => format_string($row->name),
+                'count' => $row->count,
+                'right' => $row->right,
+                'marks' => format_float($row->marks, 2) . '/' . format_float($row->maxmarks, 2),
+                'percent' => $row->maxmarks > 0 ? (int) round(100 * $row->marks / $row->maxmarks) : 0,
+            ];
+        }
+
+        $finished = $session->status === 'finished';
+        $data = [
+            'finished' => $finished,
+            'hasanswers' => $answered > 0,
+            'answered' => $answered,
+            'right' => (int) $session->totalnoofquestionsright,
+            'marks' => format_float($session->marksobtained, 2),
+            'totalmarks' => format_float($session->totalmarks, 2),
+            'percent' => $session->totalmarks > 0
+                ? (int) round(100 * $session->marksobtained / $session->totalmarks) : 0,
+            'hascategories' => !empty($categories),
+            'categories' => $categories,
+            'canact' => $canact && !$finished,
+            'actionurl' => (new moodle_url('/mod/qpractice/summary.php', ['id' => $session->id]))->out(false),
+            'sesskey' => sesskey(),
+            'reporturl' => (new moodle_url(
+                '/mod/qpractice/report_by_category.php',
+                ['sessionid' => $session->id, 'cmid' => $cm->id]
+            ))->out(false),
+        ];
+        return $this->render_from_template('mod_qpractice/summary', $data);
     }
 
     /**
-     * Per-category score breakdown for a finished session.
+     * Per-category score breakdown for a session.
      *
      * No per-category totals are stored on the session, so this is derived on
      * demand from the session's question usage: marks and correctness come from
@@ -60,14 +96,12 @@ class mod_qpractice_renderer extends plugin_renderer_base {
      * questions), and each question is mapped to its category via the question
      * bank tables.
      *
-     * @param int $sessionid The qpractice_session id.
-     * @return string Rendered HTML table, or '' when there is nothing to show.
+     * @param question_usage_by_activity $quba The session's question usage.
+     * @return array Rows keyed by category id, each with name, count, right, marks and
+     *     maxmarks. Empty when there is nothing to show.
      */
-    public function category_breakdown_table(int $sessionid): string {
+    protected function category_breakdown(question_usage_by_activity $quba): array {
         global $DB;
-
-        $session = $DB->get_record('qpractice_session', ['id' => $sessionid], '*', MUST_EXIST);
-        $quba = question_engine::load_questions_usage_by_activity($session->questionusageid);
 
         // Collect the question ids used in this session's usage.
         $qids = [];
@@ -75,7 +109,7 @@ class mod_qpractice_renderer extends plugin_renderer_base {
             $qids[$quba->get_question_attempt($slot)->get_question_id()] = true;
         }
         if (empty($qids)) {
-            return '';
+            return [];
         }
 
         // Map each question id to its category (id + name).
@@ -88,9 +122,13 @@ class mod_qpractice_renderer extends plugin_renderer_base {
                  WHERE q.id $insql";
         $catmap = $DB->get_records_sql($sql, $params);
 
-        // Aggregate marks and correctness per category.
+        // Aggregate marks and correctness per category. Only answered questions count,
+        // as for the session totals; the question left on screen is still in progress.
         $rows = [];
         foreach ($quba->get_slots() as $slot) {
+            if (!$quba->get_question_state($slot)->is_finished()) {
+                continue;
+            }
             $qid = $quba->get_question_attempt($slot)->get_question_id();
             if (!isset($catmap[$qid])) {
                 // Question deleted or moved out of the bank since the attempt.
@@ -108,7 +146,7 @@ class mod_qpractice_renderer extends plugin_renderer_base {
             }
             $row = $rows[$cat->categoryid];
 
-            $mark = $quba->get_question_mark($slot); // Null when unanswered.
+            $mark = $quba->get_question_mark($slot); // Null if finished without an answer.
             $row->count++;
             $row->maxmarks += $quba->get_question_max_mark($slot);
             $row->marks += ($mark ?? 0);
@@ -119,71 +157,7 @@ class mod_qpractice_renderer extends plugin_renderer_base {
             }
         }
 
-        if (empty($rows)) {
-            return '';
-        }
-
-        $table = new html_table();
-        $table->attributes['class'] = 'generaltable qpracticecategorybreakdown boxaligncenter';
-        $table->caption = get_string('categorybreakdown', 'qpractice');
-        $table->head = [
-            get_string('category', 'qpractice'),
-            get_string('totalquestions', 'qpractice'),
-            get_string('noofquestionsright', 'qpractice'),
-            get_string('totalmarks', 'qpractice'),
-            get_string('percentage', 'qpractice'),
-        ];
-        $table->data = [];
-        foreach ($rows as $row) {
-            $pct = $row->maxmarks > 0 ? round(100 * $row->marks / $row->maxmarks) : 0;
-            $table->data[] = [
-                format_string($row->name),
-                $row->count,
-                $row->right,
-                format_float($row->marks, 2) . '/' . format_float($row->maxmarks, 2),
-                $pct . '%',
-            ];
-        }
-        return html_writer::table($table);
-    }
-
-    /**
-     * Show buttons after summary table for resume practice or
-     * submit and finish
-     *
-     * @param int $sessionid
-     * @return void
-     */
-    public function summary_form(int $sessionid) {
-        $actionurl = new moodle_url('/mod/qpractice/summary.php', ['id' => $sessionid]);
-        $output = '';
-        $output .= html_writer::start_tag('form', [
-            'method' => 'post',
-            'action' => $actionurl,
-            'enctype' => 'multipart/form-data',
-            'id' => 'responseform',
-            'class' => 'qpractice']);
-        $output .= html_writer::start_tag('div', ['align' => 'center']);
-        $output .= html_writer::empty_tag(
-            'input',
-            [
-                    'type' => 'submit',
-                    'class' => 'qpbtn submit',
-                    'name' => 'back',
-                    'value' => get_string('resumepractice', 'qpractice'),
-                    ]
-        );
-        $output .= html_writer::empty_tag('br');
-        $output .= html_writer::empty_tag('br');
-        $output .= html_writer::empty_tag('input', [
-                    'type' => 'submit',
-                    'name' => 'finish',
-                    'class' => 'qpbtn submit',
-                    'value' => get_string('submitandfinish', 'qpractice')]);
-        $output .= html_writer::end_tag('div');
-        $output .= html_writer::end_tag('form');
-
-        echo $output;
+        return $rows;
     }
 
     /**

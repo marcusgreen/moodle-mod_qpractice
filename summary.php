@@ -56,6 +56,7 @@ $stopurl = new moodle_url('/mod/qpractice/view.php', ['id' => $cm->id]);
 
 // Only the owner may resume or finish a session.
 if ($isowner && data_submitted()) {
+    require_sesskey();
     if (optional_param('back', null, PARAM_BOOL)) {
         redirect($actionurl);
     } if (optional_param('finish', null, PARAM_BOOL)) {
@@ -91,16 +92,7 @@ $PAGE->set_url('/mod/qpractice/summary.php', ['id' => $sessionid]);
 $output = $PAGE->get_renderer('mod_qpractice');
 
 echo $OUTPUT->header();
-echo $output->summary_table($sessionid);
-echo $output->category_breakdown_table($sessionid);
-
-// Add link to session categories report.
-$reporturl = new moodle_url('/mod/qpractice/report_by_category.php', ['sessionid' => $sessionid, 'cmid' => $cm->id]);
-echo html_writer::link($reporturl, get_string('viewpastsessions', 'qpractice'), ['class' => 'btn btn-primary mb-3']);
-
-if ($isowner) {
-    echo $output->summary_form($sessionid);
-}
+echo $output->summary_page($session, $cm, $isowner);
 
 // Finish the page.
 echo $OUTPUT->footer();
