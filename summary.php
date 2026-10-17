@@ -28,14 +28,20 @@ require_once(dirname(__FILE__) . '/renderer.php');
 require_once("$CFG->libdir/formslib.php");
 
 $sessionid = required_param('id', PARAM_INT); // Sessionid.
-$session = $DB->get_record('qpractice_session', ['id' => $sessionid]);
-$cm = get_coursemodule_from_instance('qpractice', $session->qpracticeid);
-$course = $DB->get_record('course', ['id' => $cm->course]);
-$qpractice = $DB->get_record('qpractice', ['id' => $cm->instance]);
+$session = $DB->get_record('qpractice_session', ['id' => $sessionid], '*', MUST_EXIST);
+$cm = get_coursemodule_from_instance('qpractice', $session->qpracticeid, 0, false, MUST_EXIST);
+$course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
+$qpractice = $DB->get_record('qpractice', ['id' => $cm->instance], '*', MUST_EXIST);
 
 require_login($course, true, $cm);
 
 $context = context_module::instance($cm->id);
+require_capability('mod/qpractice:view', $context);
+// Users may see their own sessions; other users' sessions need the view-all capability.
+$isowner = ($session->userid == $USER->id);
+if (!$isowner) {
+    require_capability('mod/qpractice:viewallreports', $context);
+}
 
 $params = [
     'objectid' => $cm->id,
@@ -48,7 +54,8 @@ $event->trigger();
 $actionurl = new moodle_url('/mod/qpractice/attempt.php', ['id' => $sessionid]);
 $stopurl = new moodle_url('/mod/qpractice/view.php', ['id' => $cm->id]);
 
-if (data_submitted()) {
+// Only the owner may resume or finish a session.
+if ($isowner && data_submitted()) {
     if (optional_param('back', null, PARAM_BOOL)) {
         redirect($actionurl);
     } if (optional_param('finish', null, PARAM_BOOL)) {
@@ -91,7 +98,9 @@ echo $output->category_breakdown_table($sessionid);
 $reporturl = new moodle_url('/mod/qpractice/report_by_category.php', ['sessionid' => $sessionid, 'cmid' => $cm->id]);
 echo html_writer::link($reporturl, get_string('viewpastsessions', 'qpractice'), ['class' => 'btn btn-primary mb-3']);
 
-echo $output->summary_form($sessionid);
+if ($isowner) {
+    echo $output->summary_form($sessionid);
+}
 
 // Finish the page.
 echo $OUTPUT->footer();

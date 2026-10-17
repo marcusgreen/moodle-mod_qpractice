@@ -31,14 +31,18 @@ use mod_qpractice\event\qpractice_attempted;
 use mod_qpractice\event\qpractice_finished;
 
 $sessionid = required_param('id', PARAM_INT);
-$session = $DB->get_record('qpractice_session', ['id' => $sessionid]);
+$session = $DB->get_record('qpractice_session', ['id' => $sessionid], '*', MUST_EXIST);
 
-$cm = get_coursemodule_from_instance('qpractice', $session->qpracticeid);
-$course = $DB->get_record('course', ['id' => $cm->course]);
+$cm = get_coursemodule_from_instance('qpractice', $session->qpracticeid, 0, false, MUST_EXIST);
+$course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
 
 require_login($course, true, $cm);
 $context = context_module::instance($cm->id);
 require_capability('mod/qpractice:attempt', $context);
+// Only the owner of a session may view or answer its questions.
+if ($session->userid != $USER->id) {
+    throw new moodle_exception('nopermission', 'qpractice');
+}
 $params = [
     'objectid' => $cm->id,
     'context' => $context,

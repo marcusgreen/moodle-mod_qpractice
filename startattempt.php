@@ -33,7 +33,6 @@ require_once($CFG->libdir . '/questionlib.php');
 $id = required_param('id', PARAM_INT); // Course_module ID.
 
 $PAGE->set_url('/mod/qpractice/startattempt.php', ['id' => $id]);
-$DB->set_field('qpractice_session', 'status', 'finished', null);
 
 if ($id) {
     if (!$cm = get_coursemodule_from_id('qpractice', $id)) {
@@ -84,6 +83,12 @@ if ($mform->is_cancelled()) {
     $returnurl = new moodle_url('/mod/qpractice/view.php', ['id' => $cm->id]);
     redirect($returnurl);
 } else if ($fromform = $mform->get_data()) {
+    // Starting a new session closes this user's unfinished ones in this activity.
+    $DB->set_field('qpractice_session', 'status', 'finished', [
+        'userid' => $USER->id,
+        'qpracticeid' => $cm->instance,
+        'status' => 'inprogress',
+    ]);
     $sessionid = qpractice_session_create($fromform, $context);
     $nexturl = new moodle_url('/mod/qpractice/attempt.php', ['id' => $sessionid]);
     redirect($nexturl);
