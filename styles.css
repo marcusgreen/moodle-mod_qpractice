@@ -114,7 +114,7 @@
     content: "— ";
 }
 
-/* Session summary page. */
+/* Session summary and categories covered pages. */
 .qpractice-summary .qpractice-stat-value{
     font-size: 1.75rem;
     font-weight: 600;
@@ -125,10 +125,12 @@
     font-weight: 400;
     color: var(--bs-secondary-color, #6c757d);
 }
-.qpractice-summary .qpractice-percent-col{
+.qpractice-summary .qpractice-percent-col,
+.qpractice-report-by-category .qpractice-percent-col{
     min-width: 10rem;
 }
-.qpractice-summary .qpractice-percent{
+.qpractice-summary .qpractice-percent,
+.qpractice-report-by-category .qpractice-percent{
     min-width: 3rem;
     text-align: right;
 }

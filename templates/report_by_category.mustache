@@ -1,0 +1,119 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_qpractice/report_by_category
+
+    The question categories covered in one practice session, with how many
+    questions came from each and, in path mode, the stage each category is on.
+
+    Classes required for JS:
+    * none
+
+    Data attributes required for JS:
+    * none
+
+    Context variables required for this template:
+    * practicedate string Date the session was started, formatted.
+    * totalquestions int Questions attempted across all categories.
+    * pathmode bool True if the activity uses a category path.
+    * hascategories bool True if at least one category was covered.
+    * categories array Categories covered.
+      * name string Category name, formatted.
+      * count int Questions attempted from the category.
+      * share int The category's share of the session's questions, as a percentage.
+      * stage string Stage label in path mode, or '' if the category is not on the path.
+    * summaryurl string URL of the session summary.
+    * backurl string URL of the activity's main page.
+
+    Example context (json):
+    {
+        "practicedate": "17 October 2026, 2:02 PM",
+        "totalquestions": 15,
+        "pathmode": true,
+        "hascategories": true,
+        "categories": [
+            {"name": "Algebra", "count": 12, "share": 80, "stage": "Stage 1 of 2"},
+            {"name": "Geometry", "count": 3, "share": 20, "stage": ""}
+        ],
+        "summaryurl": "https://example.com/mod/qpractice/summary.php?id=1",
+        "backurl": "https://example.com/mod/qpractice/view.php?id=2"
+    }
+}}
+<div class="qpractice-report-by-category">
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3">
+        <h3 class="h4 mb-0">{{#str}} categoriescovered, mod_qpractice {{/str}}</h3>
+        <span class="text-muted">{{practicedate}}</span>
+    </div>
+
+    {{#hascategories}}
+        <div class="table-responsive mb-4">
+            <table class="table table-sm align-middle">
+                <caption class="visually-hidden">{{#str}} categoriescovered, mod_qpractice {{/str}}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}} categoryname, mod_qpractice {{/str}}</th>
+                        {{#pathmode}}
+                            <th scope="col">{{#str}} pathstagecolumn, mod_qpractice {{/str}}</th>
+                        {{/pathmode}}
+                        <th scope="col" class="text-end">{{#str}} questioncount, mod_qpractice {{/str}}</th>
+                        <th scope="col" class="qpractice-percent-col">{{#str}} shareofquestions, mod_qpractice {{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#categories}}
+                        <tr>
+                            <th scope="row" class="fw-normal">{{name}}</th>
+                            {{#pathmode}}
+                                <td>
+                                    {{#stage}}<span class="badge bg-secondary">{{stage}}</span>{{/stage}}
+                                    {{^stage}}<span class="text-muted">-</span>{{/stage}}
+                                </td>
+                            {{/pathmode}}
+                            <td class="text-end">{{count}}</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-grow-1" style="height: .5rem;">
+                                        <div class="progress-bar" role="progressbar" style="width: {{share}}%;"
+                                            aria-valuenow="{{share}}" aria-valuemin="0" aria-valuemax="100"
+                                            aria-label="{{name}}"></div>
+                                    </div>
+                                    <span class="qpractice-percent">{{share}}%</span>
+                                </div>
+                            </td>
+                        </tr>
+                    {{/categories}}
+                </tbody>
+                <tfoot>
+                    <tr class="fw-bold">
+                        <th scope="row">{{#str}} total, mod_qpractice {{/str}}</th>
+                        {{#pathmode}}<td></td>{{/pathmode}}
+                        <td class="text-end">{{totalquestions}}</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    {{/hascategories}}
+    {{^hascategories}}
+        <div class="alert alert-info">{{#str}} nocategoriescovered, mod_qpractice {{/str}}</div>
+    {{/hascategories}}
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="{{summaryurl}}" class="btn btn-secondary">{{#str}} backtosummary, mod_qpractice {{/str}}</a>
+        <a href="{{backurl}}" class="btn btn-outline-secondary">{{#str}} backurl, mod_qpractice {{/str}}</a>
+    </div>
+</div>

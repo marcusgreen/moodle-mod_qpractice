@@ -88,6 +88,74 @@ class mod_qpractice_renderer extends plugin_renderer_base {
     }
 
     /**
+     * The categories covered in a session, with how many questions came from each and
+     * their share of the session. In path mode, each category's stage is shown and the
+     * categories are listed in path order, with any not on the path last.
+     *
+     * Counts come from the question each attempt actually used, not the session's
+     * original category selection, so path-mode sessions, which move through several
+     * categories, are counted correctly.
+     *
+     * @param stdClass $session The qpractice_session record.
+     * @param stdClass $qpractice The qpractice instance.
+     * @param stdClass $cm The course module.
+     * @return string Rendered HTML.
+     */
+    public function report_by_category_page(stdClass $session, stdClass $qpractice, stdClass $cm): string {
+        global $DB;
+
+        $sql = "SELECT qc.id AS categoryid, qc.name AS categoryname, COUNT(qa.id) AS questioncount
+                  FROM {question_attempts} qa
+                  JOIN {question_versions} qv ON qv.questionid = qa.questionid
+                  JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid
+                  JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
+                 WHERE qa.questionusageid = :usageid
+              GROUP BY qc.id, qc.name
+              ORDER BY qc.name";
+        $records = $DB->get_records_sql($sql, ['usageid' => $session->questionusageid]);
+
+        $pathmode = !empty($qpractice->pathmode);
+        $stageindex = [];
+        $stagelabels = [];
+        if ($pathmode) {
+            $stages = qpractice_get_path_stages($qpractice->id);
+            foreach ($stages as $i => $stage) {
+                $stageindex[$stage->categoryid] = $i;
+                $stagelabels[$stage->categoryid] = get_string('pathstageofstages', 'qpractice', (object) [
+                    'stage' => $i + 1,
+                    'total' => count($stages),
+                ]);
+            }
+            // Stable sort keeps categories not on the path in name order, after the rest.
+            uasort($records, function ($a, $b) use ($stageindex) {
+                return ($stageindex[$a->categoryid] ?? PHP_INT_MAX) <=> ($stageindex[$b->categoryid] ?? PHP_INT_MAX);
+            });
+        }
+
+        $total = array_sum(array_column($records, 'questioncount'));
+        $categories = [];
+        foreach ($records as $record) {
+            $categories[] = [
+                'name' => format_string($record->categoryname),
+                'count' => (int) $record->questioncount,
+                'share' => $total > 0 ? (int) round(100 * $record->questioncount / $total) : 0,
+                'stage' => $stagelabels[$record->categoryid] ?? '',
+            ];
+        }
+
+        $data = [
+            'practicedate' => userdate($session->practicedate),
+            'totalquestions' => $total,
+            'pathmode' => $pathmode,
+            'hascategories' => !empty($categories),
+            'categories' => $categories,
+            'summaryurl' => (new moodle_url('/mod/qpractice/summary.php', ['id' => $session->id]))->out(false),
+            'backurl' => (new moodle_url('/mod/qpractice/view.php', ['id' => $cm->id]))->out(false),
+        ];
+        return $this->render_from_template('mod_qpractice/report_by_category', $data);
+    }
+
+    /**
      * Per-category score breakdown for a session.
      *
      * No per-category totals are stored on the session, so this is derived on
