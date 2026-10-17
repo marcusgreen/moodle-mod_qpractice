@@ -63,6 +63,7 @@ class restore_qpractice_activity_structure_step extends restore_questions_activi
                 '/activity/qpractice/sessions/session/sessioncats/sessioncat'
             );
             $paths[] = new restore_path_element('qpractice_pathprogress', '/activity/qpractice/pathprogresses/pathprogress');
+            $paths[] = new restore_path_element('qpractice_pathhistory', '/activity/qpractice/pathhistories/pathhistory');
         }
 
         // Return the paths wrapped into standard activity structure.
@@ -232,6 +233,27 @@ class restore_qpractice_activity_structure_step extends restore_questions_activi
         $data->qpracticeid = $this->get_new_parentid('qpractice');
         $data->timemodified = $this->apply_date_offset($data->timemodified);
         $DB->insert_record('qpractice_user_path_progress', $data);
+    }
+
+    /**
+     * Restore a path stage a student has completed. Kept even if its category can't be
+     * found, so the student's history is complete; the category then shows as blank.
+     *
+     * @param array $data
+     * @return void
+     */
+    protected function process_qpractice_pathhistory(array $data) {
+        global $DB;
+        $data = (object)$data;
+
+        $data->userid = $this->get_mappingid('user', $data->userid);
+        if (!$data->userid) {
+            return;
+        }
+        $data->qpracticeid = $this->get_new_parentid('qpractice');
+        $data->categoryid = $this->map_question_category((int) $data->categoryid) ?? 0;
+        $data->timecompleted = $this->apply_date_offset($data->timecompleted);
+        $DB->insert_record('qpractice_path_history', $data);
     }
 
     /**

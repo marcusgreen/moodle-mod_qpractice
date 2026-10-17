@@ -546,6 +546,8 @@ function qpractice_get_path_status(int $qpracticeid, int $userid): ?stdClass {
  * @param int $userid
  * @param float $obtainedmarks Marks obtained for the question just answered.
  * @param float $maxmarks Marks available for the question just answered.
+ * Each stage completed is recorded in qpractice_path_history.
+ *
  * @return bool True if the student advanced to a new stage as a result of this answer.
  */
 function qpractice_record_path_answer(int $qpracticeid, int $userid, float $obtainedmarks, float $maxmarks): bool {
@@ -583,6 +585,16 @@ function qpractice_record_path_answer(int $qpracticeid, int $userid, float $obta
         && $progress->stageanswered >= $stage->minquestions
         && ($progress->stagecorrect / $progress->stagetotal * 100) >= $stage->targetpercent
     ) {
+        $DB->insert_record('qpractice_path_history', (object) [
+            'qpracticeid' => $qpracticeid,
+            'userid' => $userid,
+            'categoryid' => $stage->categoryid,
+            'sortorder' => $stage->sortorder,
+            'stagecorrect' => $progress->stagecorrect,
+            'stagetotal' => $progress->stagetotal,
+            'stageanswered' => $progress->stageanswered,
+            'timecompleted' => $progress->timemodified,
+        ]);
         $progress->currentsortorder = $nextstage->sortorder;
         $progress->stagecorrect = 0;
         $progress->stagetotal = 0;
@@ -592,4 +604,43 @@ function qpractice_record_path_answer(int $qpracticeid, int $userid, float $obta
 
     $DB->update_record('qpractice_user_path_progress', $progress);
     return $advanced;
+}
+
+/**
+ * Return the path stages a student has completed, oldest first.
+ *
+ * A stage appears once for each time it was completed, so "go to category" can list
+ * a stage more than once. Each row has:
+ * - stageno: the stage's position (from 1) when it was completed.
+ * - categoryname: the stage's category (name unformatted, '' if it is gone).
+ * - percent: score on the stage when it was completed.
+ * - answered: questions answered on the stage.
+ * - timecompleted: when the stage was completed.
+ *
+ * @param int $qpracticeid
+ * @param int $userid
+ * @return array List of stdClass rows.
+ */
+function qpractice_get_path_history(int $qpracticeid, int $userid): array {
+    global $DB;
+
+    $sql = "SELECT h.id, h.sortorder, h.stagecorrect, h.stagetotal, h.stageanswered, h.timecompleted,
+                   qc.name AS categoryname
+              FROM {qpractice_path_history} h
+         LEFT JOIN {question_categories} qc ON qc.id = h.categoryid
+             WHERE h.qpracticeid = :qpracticeid AND h.userid = :userid
+          ORDER BY h.timecompleted ASC, h.id ASC";
+    $rows = $DB->get_records_sql($sql, ['qpracticeid' => $qpracticeid, 'userid' => $userid]);
+
+    $history = [];
+    foreach ($rows as $row) {
+        $history[] = (object) [
+            'stageno' => (int) $row->sortorder + 1,
+            'categoryname' => (string) $row->categoryname,
+            'percent' => $row->stagetotal > 0 ? (int) round($row->stagecorrect / $row->stagetotal * 100) : 0,
+            'answered' => (int) $row->stageanswered,
+            'timecompleted' => (int) $row->timecompleted,
+        ];
+    }
+    return $history;
 }

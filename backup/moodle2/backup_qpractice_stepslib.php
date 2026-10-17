@@ -46,7 +46,7 @@ class backup_qpractice_activity_structure_step extends backup_questions_activity
         // Define each element separated.
         $qpractice = new backup_nested_element('qpractice', ['id'], [
             'name', 'intro', 'introformat', 'topcategory', 'behaviour', 'pathmode',
-            'allowwrongonly', 'timecreated', 'timemodified']);
+            'allowwrongonly', 'showpathhistory', 'timecreated', 'timemodified']);
 
         // Categories offered in free-choice mode.
         $categories = new backup_nested_element('categories');
@@ -73,6 +73,12 @@ class backup_qpractice_activity_structure_step extends backup_questions_activity
             'userid', 'currentsortorder', 'stagecorrect', 'stagetotal', 'stageanswered',
             'timemodified']);
 
+        // Each path stage a student has completed.
+        $pathhistories = new backup_nested_element('pathhistories');
+        $pathhistory = new backup_nested_element('pathhistory', ['id'], [
+            'userid', 'categoryid', 'sortorder', 'stagecorrect', 'stagetotal', 'stageanswered',
+            'timecompleted']);
+
         $this->add_question_usages($session, 'questionusageid');
 
         // Build the tree.
@@ -90,6 +96,9 @@ class backup_qpractice_activity_structure_step extends backup_questions_activity
         $qpractice->add_child($pathprogresses);
         $pathprogresses->add_child($pathprogress);
 
+        $qpractice->add_child($pathhistories);
+        $pathhistories->add_child($pathhistory);
+
         // Define sources.
         $qpractice->set_source_table('qpractice', ['id' => backup::VAR_ACTIVITYID]);
         $category->set_source_table('qpractice_categories', ['qpracticeid' => backup::VAR_PARENTID], 'id ASC');
@@ -99,11 +108,13 @@ class backup_qpractice_activity_structure_step extends backup_questions_activity
             $session->set_source_table('qpractice_session', ['qpracticeid' => backup::VAR_PARENTID], 'id ASC');
             $sessioncat->set_source_table('qpractice_session_cats', ['session' => backup::VAR_PARENTID], 'id ASC');
             $pathprogress->set_source_table('qpractice_user_path_progress', ['qpracticeid' => backup::VAR_PARENTID]);
+            $pathhistory->set_source_table('qpractice_path_history', ['qpracticeid' => backup::VAR_PARENTID], 'id ASC');
         }
 
         // Define id annotations.
         $session->annotate_ids('user', 'userid');
         $pathprogress->annotate_ids('user', 'userid');
+        $pathhistory->annotate_ids('user', 'userid');
 
         // Define file annotations.
         $qpractice->annotate_files('mod_qpractice', 'intro', null); // This file area hasn't itemid.

@@ -70,6 +70,7 @@ final class backup_restore_test extends \advanced_testcase {
         $qpractice = $generator->create_module('qpractice', ['course' => $course->id]);
         $DB->set_field('qpractice', 'pathmode', 1, ['id' => $qpractice->id]);
         $DB->set_field('qpractice', 'allowwrongonly', 1, ['id' => $qpractice->id]);
+        $DB->set_field('qpractice', 'showpathhistory', 1, ['id' => $qpractice->id]);
         $DB->insert_record('qpractice_categories', ['qpracticeid' => $qpractice->id, 'categoryid' => $categorya->id]);
         $DB->insert_record('qpractice_category_path', [
             'qpracticeid' => $qpractice->id,
@@ -91,6 +92,16 @@ final class backup_restore_test extends \advanced_testcase {
 
         $this->setUser($student);
         qpractice_record_path_answer($qpractice->id, $student->id, 1, 1);
+        $DB->insert_record('qpractice_path_history', [
+            'qpracticeid' => $qpractice->id,
+            'userid' => $student->id,
+            'categoryid' => $categoryb->id,
+            'sortorder' => 1,
+            'stagecorrect' => 3,
+            'stagetotal' => 4,
+            'stageanswered' => 4,
+            'timecompleted' => time(),
+        ]);
         qpractice_session_create((object) [
             'behaviour' => 'interactive',
             'instanceid' => $qpractice->id,
@@ -162,6 +173,7 @@ final class backup_restore_test extends \advanced_testcase {
         $newqpractice = $DB->get_record('qpractice', ['course' => $newcourseid], '*', MUST_EXIST);
         $this->assertEquals(1, $newqpractice->pathmode);
         $this->assertEquals(1, $newqpractice->allowwrongonly);
+        $this->assertEquals(1, $newqpractice->showpathhistory);
 
         // Stages point at the restored categories, not the originals.
         $stages = array_values($DB->get_records(
@@ -192,6 +204,17 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertEquals(0, $progress->currentsortorder);
         $this->assertEquals(1, $progress->stageanswered);
         $this->assertEquals(1, $progress->stagecorrect);
+
+        // Stages the student has completed, pointing at the restored category.
+        $history = $DB->get_record(
+            'qpractice_path_history',
+            ['qpracticeid' => $newqpractice->id, 'userid' => $student->id],
+            '*',
+            MUST_EXIST
+        );
+        $this->assertEquals($stages[1]->categoryid, $history->categoryid);
+        $this->assertEquals(4, $history->stageanswered);
+        $this->assertEquals(3, $history->stagecorrect);
 
         // The session belongs to the new instance and has its own question usage.
         $oldsession = $DB->get_record('qpractice_session', ['qpracticeid' => $qpractice->id], '*', MUST_EXIST);
@@ -225,5 +248,6 @@ final class backup_restore_test extends \advanced_testcase {
         );
         $this->assertEquals([$categorya->id, $categoryb->id], array_map('intval', $stages));
         $this->assertFalse($DB->record_exists('qpractice_user_path_progress', ['qpracticeid' => $newcm->instance]));
+        $this->assertFalse($DB->record_exists('qpractice_path_history', ['qpracticeid' => $newcm->instance]));
     }
 }

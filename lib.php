@@ -213,9 +213,10 @@ function qpractice_delete_instance($id) {
     // Delete associated categories.
     $DB->delete_records('qpractice_categories', ['qpracticeid' => $qpractice->id]);
 
-    // Delete associated category path stages and per-user path progress.
+    // Delete associated category path stages and per-user path progress and history.
     $DB->delete_records('qpractice_category_path', ['qpracticeid' => $qpractice->id]);
     $DB->delete_records('qpractice_user_path_progress', ['qpracticeid' => $qpractice->id]);
+    $DB->delete_records('qpractice_path_history', ['qpracticeid' => $qpractice->id]);
 
     // Delete the main qpractice record.
     $DB->delete_records('qpractice', ['id' => $qpractice->id]);

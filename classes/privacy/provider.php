@@ -78,6 +78,18 @@ class provider implements
             'timemodified' => 'privacy:metadata:qpractice_user_path_progress:timemodified',
         ], 'privacy:metadata:qpractice_user_path_progress');
 
+        // Path mode: each stage of the category path a student has completed.
+        $items->add_database_table('qpractice_path_history', [
+            'qpracticeid' => 'privacy:metadata:qpractice_path_history:qpracticeid',
+            'userid' => 'privacy:metadata:qpractice_path_history:userid',
+            'categoryid' => 'privacy:metadata:qpractice_path_history:categoryid',
+            'sortorder' => 'privacy:metadata:qpractice_path_history:sortorder',
+            'stagecorrect' => 'privacy:metadata:qpractice_path_history:stagecorrect',
+            'stagetotal' => 'privacy:metadata:qpractice_path_history:stagetotal',
+            'stageanswered' => 'privacy:metadata:qpractice_path_history:stageanswered',
+            'timecompleted' => 'privacy:metadata:qpractice_path_history:timecompleted',
+        ], 'privacy:metadata:qpractice_path_history');
+
         return $items;
     }
 
@@ -185,6 +197,25 @@ class provider implements
                     'timemodified' => transform::datetime($progress->timemodified),
                 ]);
             }
+
+            $history = $DB->get_records('qpractice_path_history', [
+                'qpracticeid' => $cm->instance,
+                'userid' => $userid,
+            ], 'timecompleted ASC, id ASC');
+            if ($history) {
+                $data = [];
+                foreach ($history as $h) {
+                    $data[] = (object) [
+                        'categoryid' => $h->categoryid,
+                        'sortorder' => $h->sortorder,
+                        'stagecorrect' => $h->stagecorrect,
+                        'stagetotal' => $h->stagetotal,
+                        'stageanswered' => $h->stageanswered,
+                        'timecompleted' => transform::datetime($h->timecompleted),
+                    ];
+                }
+                writer::with_context($context)->export_data(['pathhistory'], (object) ['stages' => $data]);
+            }
         }
     }
 
@@ -220,6 +251,10 @@ class provider implements
                 'qpracticeid' => $cm->instance,
                 'userid' => $userid,
             ]);
+            $DB->delete_records('qpractice_path_history', [
+                'qpracticeid' => $cm->instance,
+                'userid' => $userid,
+            ]);
         }
     }
 
@@ -242,6 +277,7 @@ class provider implements
 
         $DB->delete_records('qpractice_session', ['qpracticeid' => $cm->instance]);
         $DB->delete_records('qpractice_user_path_progress', ['qpracticeid' => $cm->instance]);
+        $DB->delete_records('qpractice_path_history', ['qpracticeid' => $cm->instance]);
     }
 
     /**
@@ -272,6 +308,11 @@ class provider implements
         $DB->delete_records_select('qpractice_session', "qpracticeid = :qpracticeid AND userid $insql", $params);
         $DB->delete_records_select(
             'qpractice_user_path_progress',
+            "qpracticeid = :qpracticeid AND userid $insql",
+            $params
+        );
+        $DB->delete_records_select(
+            'qpractice_path_history',
             "qpracticeid = :qpracticeid AND userid $insql",
             $params
         );

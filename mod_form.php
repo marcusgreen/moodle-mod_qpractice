@@ -87,6 +87,11 @@ class mod_qpractice_mod_form extends moodleform_mod {
         $mform->setDefault('allowwrongonly', 0);
         $mform->hideIf('allowwrongonly', 'pathmode', 'checked');
 
+        $mform->addElement('advcheckbox', 'showpathhistory', get_string('showpathhistory', 'qpractice'));
+        $mform->addHelpButton('showpathhistory', 'showpathhistory', 'qpractice');
+        $mform->setDefault('showpathhistory', 0);
+        $mform->hideIf('showpathhistory', 'pathmode', 'notchecked');
+
         $this->add_path_stages($mform, $banks);
 
         $banks = array_values($banks);

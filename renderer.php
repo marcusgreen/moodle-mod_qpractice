@@ -192,6 +192,8 @@ class mod_qpractice_renderer extends plugin_renderer_base {
      * The first line says what the student is practising: in path mode, their stage,
      * its category, their score on the stage against its target, and any answers still
      * needed before they can move on; otherwise, the current question's category.
+     * If the instance is set to show path history, the stages already completed are
+     * listed below that line.
      *
      * The "Stop practice" button sits at the right of that line, away from the
      * question's own controls. It has its own form, posting "finish" to attempt.php.
@@ -237,6 +239,7 @@ class mod_qpractice_renderer extends plugin_renderer_base {
             $this->attempt_progress_context($qpractice, $session, $quba) . $stopbutton,
             'd-flex flex-wrap align-items-center gap-2 mb-1'
         );
+        $content .= $this->attempt_path_history($qpractice, $session);
 
         // Count questions already finished (the current one is still in progress).
         $answered = 0;
@@ -275,6 +278,40 @@ class mod_qpractice_renderer extends plugin_renderer_base {
             $content,
             'qpractice-progress card card-body py-2 mb-3',
             ['aria-label' => get_string('attemptprogress', 'qpractice')]
+        );
+    }
+
+    /**
+     * The stages a student has already completed on the category path, with the score
+     * they reached on each. Shown only when the instance is set to show path history.
+     *
+     * @param stdClass $qpractice The qpractice instance.
+     * @param stdClass $session The qpractice_session record.
+     * @return string Rendered HTML, or '' if there is nothing to show.
+     */
+    protected function attempt_path_history(stdClass $qpractice, stdClass $session): string {
+        if (empty($qpractice->pathmode) || empty($qpractice->showpathhistory)) {
+            return '';
+        }
+        $history = qpractice_get_path_history($qpractice->id, $session->userid);
+        if (!$history) {
+            return '';
+        }
+
+        $items = [];
+        foreach ($history as $row) {
+            $items[] = get_string('pathhistoryitem', 'qpractice', (object) [
+                'stage' => $row->stageno,
+                'category' => format_string($row->categoryname),
+                'score' => $row->percent,
+                'answered' => $row->answered,
+                'date' => userdate($row->timecompleted, get_string('strftimedatetimeshort', 'langconfig')),
+            ]);
+        }
+        $heading = html_writer::tag('span', get_string('pathhistory', 'qpractice'), ['class' => 'fw-bold']);
+        return html_writer::div(
+            $heading . html_writer::alist($items, ['class' => 'mb-0 small']),
+            'qpractice-path-history mb-1'
         );
     }
 

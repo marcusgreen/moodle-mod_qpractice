@@ -360,4 +360,59 @@ final class path_progress_test extends \advanced_testcase {
 
         $this->assertEquals(50, qpractice_get_path_status($qpracticeid, 2)->targetpercent);
     }
+
+    /**
+     * Completing a stage records it in the student's path history, with the score and
+     * answers it was completed with; staying on a stage records nothing.
+     *
+     * @covers ::qpractice_record_path_answer
+     * @covers ::qpractice_get_path_history
+     */
+    public function test_completed_stages_are_recorded_in_history(): void {
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+        [$qpracticeid] = $this->setup_two_stage_path();
+
+        qpractice_record_path_answer($qpracticeid, 2, 0, 1);
+        $this->assertSame([], qpractice_get_path_history($qpracticeid, 2));
+
+        qpractice_record_path_answer($qpracticeid, 2, 1, 1);
+        qpractice_record_path_answer($qpracticeid, 2, 1, 1);
+
+        $history = qpractice_get_path_history($qpracticeid, 2);
+        $this->assertCount(1, $history);
+        $this->assertEquals(1, $history[0]->stageno);
+        $this->assertEquals(50, $history[0]->percent);
+        $this->assertEquals(2, $history[0]->answered);
+
+        // Another student's history is separate.
+        $this->assertSame([], qpractice_get_path_history($qpracticeid, 3));
+    }
+
+    /**
+     * A stage revisited through "go to category" appears in the history each time it is
+     * completed, in the order completed.
+     *
+     * @covers ::qpractice_get_path_history
+     */
+    public function test_history_lists_every_completion_in_order(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+        $qpracticeid = $this->setup_goto_path();
+        // Stage 2 sends the student back to stage 1, which sends them on to stage 3.
+        $DB->set_field('qpractice_category_path', 'onachieve', 'gotocategory', ['qpracticeid' => $qpracticeid, 'sortorder' => 1]);
+        $DB->set_field('qpractice_category_path', 'gotocategoryid', 101, ['qpracticeid' => $qpracticeid, 'sortorder' => 1]);
+        $DB->insert_record('qpractice_user_path_progress', (object) [
+            'qpracticeid' => $qpracticeid,
+            'userid' => 2,
+            'currentsortorder' => 1,
+        ]);
+
+        $this->assertTrue(qpractice_record_path_answer($qpracticeid, 2, 1, 1));
+        $this->assertTrue(qpractice_record_path_answer($qpracticeid, 2, 1, 1));
+
+        $stagenos = array_column(qpractice_get_path_history($qpracticeid, 2), 'stageno');
+        $this->assertEquals([2, 1], $stagenos);
+    }
 }
