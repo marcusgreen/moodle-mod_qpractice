@@ -144,10 +144,41 @@ You must tick at least one. Only behaviours that show students whether their ans
 was right are offered, since practice without feedback is not much use. The ticked
 defaults come from the site settings.
 
+### Grade
+
+By default the activity is not graded. To give students a grade, open the **Grade**
+section and set **Type** to *Point* and a **Maximum grade**. Scales are not supported.
+Grades go to the gradebook and update after each answer.
+
+**Grading method** sets how the grade is worked out:
+
+- **Highest session**: the student's best session score.
+- **Average of all sessions**: all the marks the student has earned divided by all the
+  marks available. A long session counts for more than a short one.
+- **Latest session**: the score of the student's most recent session.
+- **Path progress**: the share of the category path's stages the student has completed.
+  Reaching the final stage counts as completing it. A stage set to *Stay on this stage*
+  never completes. Only available when the category path is on.
+
+Sessions still in progress count. A session with no marks yet does not. A student with
+no sessions that count has no grade ("-"), not 0.
+
+**Minimum questions per session**: a session counts towards the grade only once the
+student has answered at least this many questions in it, so one easy question cannot
+give a full grade. Leave it empty to use 10, or the number of questions the activity
+can offer if that is fewer. 0 means every session counts. It does not apply to path
+progress, where each stage has its own minimum.
+
+With a grade set, the completion conditions **Receive a grade** and **Receive a
+passing grade** (with **Grade to pass**) are available.
+
+Changing the maximum grade, the grading method, the minimum questions or the category
+path regrades every student. Deleting a session regrades its student.
+
 ### Backup, restore and duplication
 
-The activity's settings, including its categories and category path, are kept when
-the activity is backed up and restored, or duplicated.
+The activity's settings, including its categories, category path and grade settings,
+are kept when the activity is backed up and restored, or duplicated.
 
 ---
 
