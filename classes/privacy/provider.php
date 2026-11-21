@@ -57,6 +57,7 @@ class provider implements
             'totalnoofquestions' => 'privacy:metadata:qpractice_session:totalnoofquestions',
             'marksobtained' => 'privacy:metadata:qpractice_session:marksobtained',
             'totalmarks' => 'privacy:metadata:qpractice_session:totalmarks',
+            'questionsanswered' => 'privacy:metadata:qpractice_session:questionsanswered',
         ], 'privacy:metadata:qpractice_session');
 
         // If there is a per-activity selection of categories per user, record it here.
@@ -177,6 +178,7 @@ class provider implements
                         'totalnoofquestions' => $s->totalnoofquestions,
                         'marksobtained' => $s->marksobtained,
                         'totalmarks' => $s->totalmarks,
+                        'questionsanswered' => $s->questionsanswered,
                     ];
                 }
 

@@ -325,7 +325,11 @@ class mod_qpractice_renderer extends plugin_renderer_base {
 
     /**
      * The stages a student has already completed on the category path, with the score
-     * they reached on each. Shown only when the instance is set to show path history.
+     * they reached on each, followed by the stage they are now on. Shown only when the
+     * instance is set to show path history.
+     *
+     * Until the student answers a question on the stage they have just moved to, that
+     * stage is marked as new, so the move is clear and not lost among the completed stages.
      *
      * @param stdClass $qpractice The qpractice instance.
      * @param stdClass $session The qpractice_session record.
@@ -336,23 +340,41 @@ class mod_qpractice_renderer extends plugin_renderer_base {
             return '';
         }
         $history = qpractice_get_path_history($qpractice->id, $session->userid);
-        if (!$history) {
+        $status = qpractice_get_path_status($qpractice->id, $session->userid);
+        if (!$history || !$status) {
             return '';
         }
 
         $items = [];
+        $completedicon = $this->output->pix_icon('i/checked', get_string('pathhistorycompleted', 'qpractice'));
         foreach ($history as $row) {
-            $items[] = get_string('pathhistoryitem', 'qpractice', (object) [
+            $items[] = html_writer::tag('li', $completedicon . get_string('pathhistoryitem', 'qpractice', (object) [
                 'stage' => $row->stageno,
                 'category' => format_string($row->categoryname),
                 'score' => $row->percent,
                 'answered' => $row->answered,
                 'date' => userdate($row->timecompleted, get_string('strftimedatetimeshort', 'langconfig')),
-            ]);
+            ]), ['class' => 'text-body-secondary']);
         }
+
+        // No marks yet on the current stage means the student has only just moved to it.
+        $justmoved = $status->stagepercent === null;
+        $current = $this->output->pix_icon('t/right', '')
+            . get_string('pathhistorycurrent', 'qpractice', (object) [
+                'stage' => $status->stageno,
+                'category' => format_string($status->categoryname),
+            ]);
+        if ($justmoved) {
+            $current .= ' ' . html_writer::span(get_string('pathhistorynewstage', 'qpractice'), 'badge bg-success');
+        }
+        $items[] = html_writer::tag('li', $current, [
+            'class' => 'fw-bold' . ($justmoved ? ' qpractice-path-history-new' : ''),
+            'aria-current' => 'step',
+        ]);
+
         $heading = html_writer::tag('span', get_string('pathhistory', 'qpractice'), ['class' => 'fw-bold']);
         return html_writer::div(
-            $heading . html_writer::alist($items, ['class' => 'mb-0 small']),
+            $heading . html_writer::tag('ul', implode('', $items), ['class' => 'list-unstyled mb-0 small']),
             'qpractice-path-history mb-1'
         );
     }

@@ -24,6 +24,8 @@
 
 require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
 require_once($CFG->libdir . '/questionlib.php');
+require_once(dirname(__FILE__) . '/lib.php');
+require_once(dirname(__FILE__) . '/locallib.php');
 require_once(dirname(__FILE__) . '/renderer.php');
 require_once("$CFG->libdir/formslib.php");
 
@@ -60,18 +62,23 @@ if ($isowner && data_submitted()) {
     if (optional_param('back', null, PARAM_BOOL)) {
         redirect($actionurl);
     } if (optional_param('finish', null, PARAM_BOOL)) {
+        // A session already finished has had its last slot counted; a repeated post must not count it again.
+        if ($session->status !== 'inprogress') {
+            redirect($stopurl);
+        }
         $quba = question_engine::load_questions_usage_by_activity($session->questionusageid);
         $DB->set_field('qpractice_session', 'status', 'finished', ['id' => $sessionid]);
         $slots = $quba->get_slots();
         $slot = end($slots);
-        if (!$slot) {
-            redirect($stopurl);
-        } else {
-            $fraction = $quba->get_question_fraction($slot);
+        // Each "Next" counts the slot it finishes and then adds a new one, so only this last
+        // slot is still uncounted. Count it only if it was graded: an unanswered question adds nothing.
+        $fraction = $slot ? $quba->get_question_fraction($slot) : null;
+        if ($fraction !== null) {
             $maxmarks = $quba->get_question_max_mark($slot);
             $obtainedmarks = $fraction * $maxmarks;
             $updatesql = "UPDATE {qpractice_session}
-                          SET marksobtained = marksobtained + ?, totalmarks = totalmarks + ?
+                          SET marksobtained = marksobtained + ?, totalmarks = totalmarks + ?,
+                              questionsanswered = questionsanswered + 1
                         WHERE id=?";
             $DB->execute($updatesql, [$obtainedmarks, $maxmarks, $sessionid]);
             if ($fraction > 0) {
@@ -80,9 +87,9 @@ if ($isowner && data_submitted()) {
                         WHERE id=?";
                 $DB->execute($updatesql1, [$sessionid]);
             }
-            $DB->set_field('qpractice_session', 'status', 'finished', ['id' => $sessionid]);
-            redirect($stopurl);
+            qpractice_update_grades($qpractice, (int) $session->userid);
         }
+        redirect($stopurl);
     }
 }
 $PAGE->set_title($qpractice->name);
@@ -90,6 +97,8 @@ $PAGE->set_heading($course->fullname);
 $PAGE->set_context($context);
 $PAGE->set_url('/mod/qpractice/summary.php', ['id' => $sessionid]);
 $output = $PAGE->get_renderer('mod_qpractice');
+// The last answer can pass a stage and end the session when no questions are left.
+qpractice_throw_queued_stage_confetti($sessionid);
 
 echo $OUTPUT->header();
 echo $output->summary_page($session, $cm, $isowner);

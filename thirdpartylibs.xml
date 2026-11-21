@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>amd/src/confetti/confetti.js</location>
+    <name>canvas-confetti</name>
+    <description>Confetti animation thrown when a student passes a category path stage. Wrapped as an AMD module, as in local_confetti.</description>
+    <version>1.9.3</version>
+    <license>ISC</license>
+    <repository>https://github.com/catdad/canvas-confetti</repository>
+    <copyrights>
+      <copyright>Kiril Vatev</copyright>
+    </copyrights>
+  </library>
+</libraries>

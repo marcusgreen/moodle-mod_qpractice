@@ -170,6 +170,12 @@ class restore_qpractice_activity_structure_step extends restore_questions_activi
         $data->qpracticeid = $this->get_new_parentid('qpractice');
         $data->userid = $this->get_mappingid('user', $data->userid);
         $data->practicedate = $this->apply_date_offset($data->practicedate);
+        if (!isset($data->questionsanswered)) {
+            // Older backups: work it out as the upgrade does. Questions viewed include the
+            // current, unanswered slot of a session still in progress.
+            $viewed = (int) $data->totalnoofquestions;
+            $data->questionsanswered = ($data->status === 'inprogress' && $viewed > 0) ? $viewed - 1 : $viewed;
+        }
 
         $this->currentsession = $data;
     }

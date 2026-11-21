@@ -184,5 +184,48 @@ function xmldb_qpractice_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026101700, 'qpractice');
     }
 
+    if ($oldversion < 2026102000) {
+        // Define fields grade, grademethod and grademinquestions to be added to qpractice.
+        $table = new xmldb_table('qpractice');
+        $fields = [
+            new xmldb_field('grade', XMLDB_TYPE_NUMBER, '10, 5', null, XMLDB_NOTNULL, null, '0', 'showpathhistory'),
+            new xmldb_field('grademethod', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '1', 'grade'),
+            new xmldb_field('grademinquestions', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'grademethod'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        // Define field questionsanswered to be added to qpractice_session.
+        $table = new xmldb_table('qpractice_session');
+        $field = new xmldb_field('questionsanswered', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'wrongonly');
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+            // Questions viewed include the current, unanswered slot of a session still in progress.
+            $DB->execute("UPDATE {qpractice_session}
+                             SET questionsanswered = CASE
+                                     WHEN status = 'inprogress' AND totalnoofquestions > 0 THEN totalnoofquestions - 1
+                                     ELSE totalnoofquestions
+                                 END");
+        }
+
+        upgrade_mod_savepoint(true, 2026102000, 'qpractice');
+    }
+
+    if ($oldversion < 2026102100) {
+        // Define field stageconfetti to be added to qpractice.
+        $table = new xmldb_table('qpractice');
+        $field = new xmldb_field('stageconfetti', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'showpathhistory');
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_mod_savepoint(true, 2026102100, 'qpractice');
+    }
+
     return true;
 }

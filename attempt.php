@@ -24,6 +24,7 @@
 
 require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
 require_once($CFG->libdir . '/questionlib.php');
+require_once(dirname(__FILE__) . '/lib.php');
 require_once(dirname(__FILE__) . '/locallib.php');
 require_once($CFG->libdir . '/filelib.php');
 
@@ -61,12 +62,15 @@ if (data_submitted()) {
         $transaction = $DB->start_delegated_transaction();
         $slots = $quba->get_slots();
         $slot = end($slots);
+        // Save the response submitted with the click first, or deferred feedback loses it.
+        $quba->process_all_actions();
         $quba->finish_question($slot);
         $fraction = $quba->get_question_fraction($slot);
         $maxmarks = $quba->get_question_max_mark($slot);
         $obtainedmarks = $fraction * $maxmarks;
         $updatesql = "UPDATE {qpractice_session}
-                          SET marksobtained = marksobtained + ?, totalmarks = totalmarks + ?
+                          SET marksobtained = marksobtained + ?, totalmarks = totalmarks + ?,
+                              questionsanswered = questionsanswered + 1
                         WHERE id=?";
         $DB->execute($updatesql, [$obtainedmarks, $maxmarks, $sessionid]);
 
@@ -88,12 +92,17 @@ if (data_submitted()) {
                     'category' => format_string($status->categoryname),
                 ];
                 \core\notification::add(get_string('pathtargetunlocked', 'qpractice', $a), \core\notification::SUCCESS);
+                if (!empty($qpractice->stageconfetti)) {
+                    qpractice_queue_stage_confetti($sessionid);
+                }
             }
         }
 
         $slot = get_next_question($sessionid, $quba);
         $question = $quba->get_question($slot);
         $transaction->allow_commit();
+        // After the commit, so a gradebook failure cannot undo the answer.
+        qpractice_update_grades($qpractice, (int) $session->userid);
         redirect($actionurl);
     } else if (optional_param('finish', null, PARAM_BOOL)) {
         question_engine::save_questions_usage_by_activity($quba);
@@ -124,6 +133,8 @@ if (data_submitted()) {
         $question = $quba->get_question($slot);
     }
 }
+
+qpractice_throw_queued_stage_confetti($sessionid);
 
 $options = new question_display_options();
 $options->flags = false;

@@ -2,6 +2,26 @@
 
 Lint fixes to styles.css
 
+Gradebook integration. An activity can have a maximum grade (points only), worked out
+from the highest session, the average of all sessions (weighted by marks), the latest
+session, or category path progress. A minimum number of questions per session stops
+short sessions counting. "Receive a grade" and "Receive a passing grade" completion
+work with it. Existing activities stay ungraded.
+
+New path mode option "Throw confetti when a stage is passed". The confetti is the
+canvas-confetti library, taken from local_confetti. It is not shown when the device is set to
+reduce motion.
+
+With "Show completed stages" on, the list now ends with the stage the student is on, marked
+"New stage" until they answer a question on it.
+
+When an activity offers only one behaviour, the start session form shows it as text instead
+of a dropdown with one choice.
+
+Fixed: the answer submitted with "View next question" was lost under deferred feedback.
+Fixed: finishing a session counted an unanswered last question as wrong, and counted the
+last question again if the finish was submitted twice.
+
 ### Moodle Question practice 1.4 October 2025
 
 This is the first update to the Moodle plugins database since 2016 and the functionality may have changed unexpectdly.

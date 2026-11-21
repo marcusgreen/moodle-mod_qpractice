@@ -415,4 +415,76 @@ final class path_progress_test extends \advanced_testcase {
         $stagenos = array_column(qpractice_get_path_history($qpracticeid, 2), 'stageno');
         $this->assertEquals([2, 1], $stagenos);
     }
+
+    /**
+     * Render the completed stages list for a student, as shown on the attempt page.
+     *
+     * @param int $qpracticeid
+     * @param int $userid
+     * @return string
+     */
+    private function render_path_history(int $qpracticeid, int $userid): string {
+        global $DB, $PAGE;
+        $qpractice = $DB->get_record('qpractice', ['id' => $qpracticeid]);
+        $renderer = $PAGE->get_renderer('mod_qpractice');
+        $method = new \ReflectionMethod($renderer, 'attempt_path_history');
+        return $method->invoke($renderer, $qpractice, (object) ['userid' => $userid]);
+    }
+
+    /**
+     * With completed stages shown, the stage the student has moved on to follows the
+     * completed stages and is marked as new until they answer a question on it.
+     *
+     * @covers \mod_qpractice_renderer::attempt_path_history
+     */
+    public function test_history_marks_the_new_stage(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+        [$qpracticeid] = $this->setup_two_stage_path();
+        $DB->set_field('qpractice', 'showpathhistory', 1, ['id' => $qpracticeid]);
+        $newstage = get_string('pathhistorynewstage', 'qpractice');
+
+        // Nothing completed yet, so there is no list.
+        $this->assertSame('', $this->render_path_history($qpracticeid, 2));
+
+        qpractice_record_path_answer($qpracticeid, 2, 1, 1);
+        $html = $this->render_path_history($qpracticeid, 2);
+        $this->assertStringContainsString(get_string('pathhistorycurrent', 'qpractice', (object) [
+            'stage' => 2,
+            'category' => '',
+        ]), $html);
+        $this->assertStringContainsString($newstage, $html);
+        $this->assertStringContainsString('aria-current="step"', $html);
+
+        // Once they answer on the new stage it is no longer marked as new.
+        qpractice_record_path_answer($qpracticeid, 2, 1, 1);
+        $html = $this->render_path_history($qpracticeid, 2);
+        $this->assertStringNotContainsString($newstage, $html);
+        $this->assertStringContainsString('aria-current="step"', $html);
+
+        // Without the setting, nothing is shown.
+        $DB->set_field('qpractice', 'showpathhistory', 0, ['id' => $qpracticeid]);
+        $this->assertSame('', $this->render_path_history($qpracticeid, 2));
+    }
+
+    /**
+     * Confetti queued when a stage is passed is thrown on the next page only, and only
+     * for the session it was queued for.
+     *
+     * @covers ::qpractice_queue_stage_confetti
+     * @covers ::qpractice_throw_queued_stage_confetti
+     */
+    public function test_stage_confetti_is_thrown_once(): void {
+        global $PAGE, $SESSION;
+        $this->resetAfterTest(true);
+
+        qpractice_queue_stage_confetti(7);
+        qpractice_throw_queued_stage_confetti(8);
+        $this->assertStringNotContainsString('mod_qpractice/celebrate', $PAGE->requires->get_end_code());
+
+        qpractice_throw_queued_stage_confetti(7);
+        $this->assertStringContainsString('mod_qpractice/celebrate', $PAGE->requires->get_end_code());
+        $this->assertEmpty($SESSION->qpractice_stageconfetti[7] ?? null);
+    }
 }

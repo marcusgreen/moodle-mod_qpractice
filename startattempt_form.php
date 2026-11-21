@@ -67,7 +67,13 @@ class mod_qpractice_startattempt_form extends moodleform {
             }
             $mform->addGroup($cbx, 'categories', get_string('category'));
         }
-        $mform->addElement('select', 'behaviour', get_string('behaviour', 'qpractice'), $this->_customdata['behaviours']);
+        $behaviours = $this->_customdata['behaviours'];
+        if (count($behaviours) == 1) {
+            // Only one behaviour: nothing to choose, so just show it. get_data() supplies it.
+            $mform->addElement('static', 'behaviour', get_string('behaviour', 'qpractice'), reset($behaviours));
+        } else {
+            $mform->addElement('select', 'behaviour', get_string('behaviour', 'qpractice'), $behaviours);
+        }
 
         if (!empty($this->_customdata['showwrongonly'])) {
             $mform->addElement('advcheckbox', 'wrongonly', get_string('onlyincorrect', 'qpractice'));
@@ -80,6 +86,22 @@ class mod_qpractice_startattempt_form extends moodleform {
         $mform->setType('id', PARAM_INT);
         $mform->addElement('hidden', 'instanceid', $this->_customdata['instanceid']);
         $mform->setType('instanceid', PARAM_INT);
+    }
+
+    /**
+     * Return the submitted data, adding the behaviour when there was only one to show.
+     *
+     * The single behaviour is not submitted with the form, so it cannot be altered.
+     *
+     * @return stdClass|null
+     */
+    public function get_data() {
+        $data = parent::get_data();
+        $behaviours = $this->_customdata['behaviours'];
+        if ($data && count($behaviours) == 1) {
+            $data->behaviour = array_key_first($behaviours);
+        }
+        return $data;
     }
 
     /**

@@ -219,6 +219,12 @@ function qpractice_delete_attempt(int $sessionid) {
 
     question_engine::delete_questions_usage_by_activity($session->questionusageid);
     $DB->delete_records('qpractice_session', ['id' => $session->id]);
+
+    $qpractice = $DB->get_record('qpractice', ['id' => $session->qpracticeid]);
+    if ($qpractice) {
+        require_once(__DIR__ . '/lib.php');
+        qpractice_update_grades($qpractice, (int) $session->userid);
+    }
 }
 
 /**
@@ -643,4 +649,32 @@ function qpractice_get_path_history(int $qpracticeid, int $userid): array {
         ];
     }
     return $history;
+}
+
+/**
+ * Ask for confetti on the next page of this session, because the student has just passed
+ * a path stage. The answer is processed on a post that then redirects, so the confetti
+ * is thrown on the page the redirect leads to.
+ *
+ * @param int $sessionid
+ * @return void
+ */
+function qpractice_queue_stage_confetti(int $sessionid): void {
+    global $SESSION;
+    $SESSION->qpractice_stageconfetti[$sessionid] = true;
+}
+
+/**
+ * Throw any confetti queued for this session by qpractice_queue_stage_confetti(), once.
+ *
+ * @param int $sessionid
+ * @return void
+ */
+function qpractice_throw_queued_stage_confetti(int $sessionid): void {
+    global $SESSION, $PAGE;
+    if (empty($SESSION->qpractice_stageconfetti[$sessionid])) {
+        return;
+    }
+    unset($SESSION->qpractice_stageconfetti[$sessionid]);
+    $PAGE->requires->js_call_amd('mod_qpractice/celebrate', 'init');
 }

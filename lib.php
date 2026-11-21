@@ -28,12 +28,23 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use mod_qpractice\grade_calculator;
+
+/** Grade by the best single session. */
+const QPRACTICE_GRADE_HIGHEST = grade_calculator::HIGHEST;
+/** Grade by all sessions, weighted by marks. */
+const QPRACTICE_GRADE_AVERAGE = grade_calculator::AVERAGE;
+/** Grade by the most recent session. */
+const QPRACTICE_GRADE_LATEST = grade_calculator::LATEST;
+/** Grade by category path progress. */
+const QPRACTICE_GRADE_PATH = grade_calculator::PATH;
+
 /**
  * Returns the information on whether the module supports a feature
  *
  * @see plugin_supports() in lib/moodlelib.php
  * @param string $feature FEATURE_xx constant for requested feature
- * @return mixed true if the feature is supported, null if unknown
+ * @return mixed true or false if the feature is known, a purpose for FEATURE_MOD_PURPOSE, null if unknown
  */
 function qpractice_supports($feature) {
     switch ($feature) {
@@ -49,6 +60,10 @@ function qpractice_supports($feature) {
             return true;
         case FEATURE_COMPLETION_HAS_RULES:
             return true;
+        case FEATURE_GRADE_HAS_GRADE:
+            return true;
+        case FEATURE_GRADE_OUTCOMES:
+            return false;
         default:
             return null;
     }
@@ -74,17 +89,54 @@ function qpractice_add_instance(stdClass $qpractice, ?mod_qpractice_mod_form $mf
     $behaviour = $qpractice->behaviour;
     $comma = implode(",", array_keys($behaviour));
     $qpractice->behaviour = $comma;
+    $qpractice->grade = $qpractice->grade ?? 0;
+    $qpractice->grademethod = $qpractice->grademethod ?? QPRACTICE_GRADE_HIGHEST;
+    // Worked out once the categories are saved.
+    $minquestions = $qpractice->grademinquestions ?? '';
+    $qpractice->grademinquestions = 0;
 
     $qpractice->id = $DB->insert_record('qpractice', $qpractice);
-    $categories = optional_param_array('categories', [], PARAM_INT);
-    $qpractice->categories = $categories;
+    if (!isset($qpractice->categories) || !is_array($qpractice->categories)) {
+        $qpractice->categories = optional_param_array('categories', [], PARAM_INT);
+    }
 
     upsert_categories($qpractice);
     upsert_category_path($qpractice);
+    qpractice_set_min_questions($qpractice, $minquestions);
 
     qpractice_after_add_or_update($qpractice);
+    qpractice_grade_item_update($qpractice);
 
     return $qpractice->id;
+}
+
+/**
+ * Save grademinquestions, using the default when it was left empty.
+ *
+ * @param stdClass $qpractice The instance, with its categories or path stages already saved.
+ * @param mixed $value The submitted value: a number of questions, or '' or null for the default.
+ * @return void
+ */
+function qpractice_set_min_questions(stdClass $qpractice, $value): void {
+    global $DB;
+
+    if ($value === null || trim((string) $value) === '') {
+        $qpractice->grademinquestions = grade_calculator::default_min_questions($qpractice);
+    } else {
+        $qpractice->grademinquestions = max(0, (int) $value);
+        // Allowed, as more questions may be added later, but no session can count until then.
+        $available = grade_calculator::count_available_questions($qpractice);
+        if (
+            !empty($qpractice->grade) && ($qpractice->grademethod ?? 0) != QPRACTICE_GRADE_PATH
+            && $qpractice->grademinquestions > $available
+        ) {
+            \core\notification::warning(get_string('grademinquestionsmorethanavailable', 'qpractice', (object) [
+                'min' => $qpractice->grademinquestions,
+                'available' => $available,
+            ]));
+        }
+    }
+    $DB->set_field('qpractice', 'grademinquestions', $qpractice->grademinquestions, ['id' => $qpractice->id]);
 }
 /**
  * Update the linked categories available for this instance of qpractice
@@ -174,6 +226,10 @@ function qpractice_update_instance(stdClass $qpractice, ?mod_qpractice_mod_form 
     $behaviour = $qpractice->behaviour;
     $comma = implode(",", array_keys($behaviour));
     $qpractice->behaviour = $comma;
+
+    $old = $DB->get_record('qpractice', ['id' => $qpractice->id], '*', MUST_EXIST);
+    $oldstages = qpractice_path_signature($qpractice->id);
+
     upsert_categories($qpractice);
     upsert_category_path($qpractice);
     if (count($qpractice->categories) > 1) {
@@ -182,7 +238,42 @@ function qpractice_update_instance(stdClass $qpractice, ?mod_qpractice_mod_form 
         $category = array_flip($qpractice->categories);
         $qpractice->topcategory = array_pop($category);
     }
-    return $DB->update_record('qpractice', $qpractice);
+    $minquestions = $qpractice->grademinquestions ?? '';
+    unset($qpractice->grademinquestions);
+    $DB->update_record('qpractice', $qpractice);
+    qpractice_set_min_questions($qpractice, $minquestions);
+
+    $cmidnumber = $qpractice->cmidnumber ?? null;
+    $qpractice = $DB->get_record('qpractice', ['id' => $qpractice->id], '*', MUST_EXIST);
+    $qpractice->cmidnumber = $cmidnumber;
+    qpractice_grade_item_update($qpractice);
+
+    $changed = $old->grade != $qpractice->grade
+        || $old->grademethod != $qpractice->grademethod
+        || $old->grademinquestions != $qpractice->grademinquestions
+        || $old->pathmode != $qpractice->pathmode
+        || $oldstages !== qpractice_path_signature($qpractice->id);
+    if ($changed) {
+        qpractice_update_grades($qpractice);
+    }
+    return true;
+}
+
+/**
+ * Describe an instance's path stages, to tell whether an edit changed them.
+ *
+ * @param int $qpracticeid
+ * @return string
+ */
+function qpractice_path_signature(int $qpracticeid): string {
+    global $DB;
+    $stages = $DB->get_records(
+        'qpractice_category_path',
+        ['qpracticeid' => $qpracticeid],
+        'sortorder ASC',
+        'sortorder, categoryid, targetpercent, minquestions, onachieve, gotocategoryid'
+    );
+    return json_encode(array_values(array_map('array_values', array_map('get_object_vars', $stages))));
 }
 
 /**
@@ -218,6 +309,8 @@ function qpractice_delete_instance($id) {
     $DB->delete_records('qpractice_user_path_progress', ['qpracticeid' => $qpractice->id]);
     $DB->delete_records('qpractice_path_history', ['qpracticeid' => $qpractice->id]);
 
+    qpractice_grade_item_delete($qpractice);
+
     // Delete the main qpractice record.
     $DB->delete_records('qpractice', ['id' => $qpractice->id]);
 
@@ -239,6 +332,136 @@ function qpractice_after_add_or_update($qpractice) {
     $context = context_module::instance($cmid);
     $contexts = [$context];
     question_make_default_categories($contexts);
+}
+
+/**
+ * Create or update the grade item for a qpractice instance.
+ *
+ * Grades are points only. A grade of 0 means the activity is not graded.
+ *
+ * @param stdClass $qpractice The instance, with cmidnumber if available.
+ * @param mixed $grades Grades for the gradebook, 'reset' to reset them, or null.
+ * @return int GRADE_UPDATE_OK, GRADE_UPDATE_FAILED etc.
+ */
+function qpractice_grade_item_update(stdClass $qpractice, $grades = null) {
+    global $CFG;
+    require_once($CFG->libdir . '/gradelib.php');
+
+    $item = ['itemname' => clean_param($qpractice->name, PARAM_NOTAGS)];
+    if (!empty($qpractice->cmidnumber)) {
+        $item['idnumber'] = $qpractice->cmidnumber;
+    }
+    if ($qpractice->grade > 0) {
+        $item['gradetype'] = GRADE_TYPE_VALUE;
+        $item['grademax'] = $qpractice->grade;
+        $item['grademin'] = 0;
+    } else {
+        $item['gradetype'] = GRADE_TYPE_NONE;
+    }
+
+    if ($grades === 'reset') {
+        $item['reset'] = true;
+        $grades = null;
+    }
+
+    return grade_update('mod/qpractice', $qpractice->course, 'mod', 'qpractice', $qpractice->id, 0, $grades, $item);
+}
+
+/**
+ * Delete the grade item for a qpractice instance.
+ *
+ * @param stdClass $qpractice
+ * @return int GRADE_UPDATE_OK, GRADE_UPDATE_FAILED etc.
+ */
+function qpractice_grade_item_delete(stdClass $qpractice) {
+    global $CFG;
+    require_once($CFG->libdir . '/gradelib.php');
+
+    return grade_update('mod/qpractice', $qpractice->course, 'mod', 'qpractice', $qpractice->id, 0, null, ['deleted' => 1]);
+}
+
+/**
+ * Return the grades of one user or all users, as worked out from their practice.
+ *
+ * @param stdClass $qpractice
+ * @param int $userid A user, or 0 for all users.
+ * @return array [userid => stdClass with userid and rawgrade] Users with nothing to grade are left out.
+ */
+function qpractice_get_user_grades(stdClass $qpractice, int $userid = 0): array {
+    $fractions = $userid
+        ? array_filter([$userid => grade_calculator::get_fraction($qpractice, $userid)], fn($f) => $f !== null)
+        : grade_calculator::get_fractions($qpractice);
+
+    $grades = [];
+    foreach ($fractions as $id => $fraction) {
+        $grades[$id] = (object) ['userid' => $id, 'rawgrade' => $fraction * $qpractice->grade];
+    }
+    return $grades;
+}
+
+/**
+ * Update the grades of one user or all users in the gradebook.
+ *
+ * When all users are regraded, users who had a grade but no longer have anything to
+ * grade have their grade removed.
+ *
+ * @param stdClass $qpractice
+ * @param int $userid A user, or 0 for all users.
+ * @param bool $nullifnone Remove the grade of a user with nothing to grade.
+ * @return void
+ */
+function qpractice_update_grades(stdClass $qpractice, int $userid = 0, bool $nullifnone = true): void {
+    global $CFG, $DB;
+    require_once($CFG->libdir . '/gradelib.php');
+
+    if ($qpractice->grade <= 0) {
+        qpractice_grade_item_update($qpractice);
+        return;
+    }
+
+    $grades = qpractice_get_user_grades($qpractice, $userid);
+    if ($nullifnone) {
+        if ($userid) {
+            $graded = [$userid];
+        } else {
+            $graded = $DB->get_fieldset_sql(
+                "SELECT gg.userid
+                   FROM {grade_grades} gg
+                   JOIN {grade_items} gi ON gi.id = gg.itemid
+                  WHERE gi.itemtype = 'mod' AND gi.itemmodule = 'qpractice' AND gi.iteminstance = ?
+                        AND gi.itemnumber = 0 AND gg.rawgrade IS NOT NULL",
+                [$qpractice->id]
+            );
+        }
+        foreach ($graded as $id) {
+            if (!isset($grades[$id])) {
+                $grades[$id] = (object) ['userid' => $id, 'rawgrade' => null];
+            }
+        }
+    }
+
+    qpractice_grade_item_update($qpractice, $grades ?: null);
+}
+
+/**
+ * Whether a scale is used by a qpractice instance. Grades are points only, so never.
+ *
+ * @param int $qpracticeid
+ * @param int $scaleid
+ * @return bool
+ */
+function qpractice_scale_used($qpracticeid, $scaleid) {
+    return false;
+}
+
+/**
+ * Whether a scale is used by any qpractice instance. Grades are points only, so never.
+ *
+ * @param int $scaleid
+ * @return bool
+ */
+function qpractice_scale_used_anywhere($scaleid) {
+    return false;
 }
 
 /**

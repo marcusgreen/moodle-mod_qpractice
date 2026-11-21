@@ -46,7 +46,8 @@ class backup_qpractice_activity_structure_step extends backup_questions_activity
         // Define each element separated.
         $qpractice = new backup_nested_element('qpractice', ['id'], [
             'name', 'intro', 'introformat', 'topcategory', 'behaviour', 'pathmode',
-            'allowwrongonly', 'showpathhistory', 'timecreated', 'timemodified']);
+            'allowwrongonly', 'showpathhistory', 'stageconfetti', 'grade', 'grademethod', 'grademinquestions',
+            'timecreated', 'timemodified']);
 
         // Categories offered in free-choice mode.
         $categories = new backup_nested_element('categories');
@@ -62,7 +63,7 @@ class backup_qpractice_activity_structure_step extends backup_questions_activity
         $session = new backup_nested_element('session', ['id'], [
                 'questionusageid', 'userid', 'typeofpractice', 'time', 'goalpercentage',
                 'noofquestions', 'practicedate', 'status', 'totalnoofquestions',
-                'totalnoofquestionsright', 'marksobtained', 'totalmarks', 'wrongonly']);
+                'totalnoofquestionsright', 'marksobtained', 'totalmarks', 'wrongonly', 'questionsanswered']);
 
         $sessioncats = new backup_nested_element('sessioncats');
         $sessioncat = new backup_nested_element('sessioncat', ['id'], ['category']);

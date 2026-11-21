@@ -50,6 +50,29 @@ $string['createurl'] = 'Create a new session';
 $string['createurl_desc'] = 'Pick topics and question types, then start practising.';
 $string['currentcategory'] = 'Category: {$a}';
 $string['error:atleastonecategory'] = 'At least one category must be selected';
+$string['gradeaverage'] = 'Average of all sessions';
+$string['gradehighest'] = 'Highest session';
+$string['gradelatest'] = 'Latest session';
+$string['grademethod'] = 'Grading method';
+$string['grademethod_help'] = 'How each student\'s grade is worked out. It updates as they practise.
+
+* Highest session: the student\'s best session score.
+* Average of all sessions: all the marks the student has earned divided by all the marks available, so a long session counts for more than a short one.
+* Latest session: the score of the student\'s most recent session.
+* Path progress: the share of the category path stages the student has completed. Reaching the final stage counts as completing it. Only available in category path mode.
+
+Sessions still in progress count towards the grade.';
+$string['grademinquestions'] = 'Minimum questions per session';
+$string['grademinquestions_help'] = 'A session counts towards the grade only once the student has answered at least this many questions in it. This stops one easy question giving a full grade. 0 means every session counts.
+
+Leave it empty to use 10, or the number of questions the activity can offer if that is fewer.
+
+This does not apply to path progress, where each stage has its own minimum.';
+$string['grademinquestionsinvalid'] = 'Enter a whole number of 0 or more, or leave it empty.';
+$string['grademinquestionsmorethanavailable'] = 'The minimum questions per session ({$a->min}) is more than the {$a->available} questions this activity can offer, so no session will count towards the grade until more questions are added.';
+$string['gradepath'] = 'Path progress';
+$string['gradepathneedspathmode'] = 'Path progress can only be used when category path mode is on.';
+$string['gradescalenotsupported'] = 'Scales are not supported. Use points.';
 $string['marksobtained'] = 'Marks obtained';
 $string['modulename'] = 'Question Practice';
 $string['modulename_help'] = 'Create settings for students to practice standard Moodle question types';
@@ -73,7 +96,10 @@ $string['pastsessions'] = 'Past Sessions';
 $string['pathaddstage'] = 'Add stage';
 $string['pathduplicatecategory'] = 'Category "{$a}" is used in more than one stage';
 $string['pathhistory'] = 'Stages completed';
+$string['pathhistorycompleted'] = 'Completed';
+$string['pathhistorycurrent'] = 'Now on stage {$a->stage}: {$a->category}';
 $string['pathhistoryitem'] = 'Stage {$a->stage}: {$a->category}, {$a->score}% from {$a->answered} answers ({$a->date})';
+$string['pathhistorynewstage'] = 'New stage';
 $string['pathmode'] = 'Enable category path';
 $string['pathmode_help'] = 'When enabled, students work through the categories below in order. Each stage can require a target percentage score before the next stage unlocks. When disabled, students can freely choose among any of the selected categories, as normal.';
 $string['pathmovedown'] = '↓ Move down';
@@ -129,6 +155,18 @@ $string['privacy:metadata:qpractice_path_history:stagecorrect'] = 'Marks obtaine
 $string['privacy:metadata:qpractice_path_history:stagetotal'] = 'Marks available on the stage.';
 $string['privacy:metadata:qpractice_path_history:timecompleted'] = 'The time the stage was completed.';
 $string['privacy:metadata:qpractice_path_history:userid'] = 'The ID of the user.';
+$string['privacy:metadata:qpractice_session'] = 'Information about each practice session a user has taken.';
+$string['privacy:metadata:qpractice_session:categoryid'] = 'The question category practised in the session.';
+$string['privacy:metadata:qpractice_session:marksobtained'] = 'Marks obtained in the session.';
+$string['privacy:metadata:qpractice_session:practicedate'] = 'The time the session was started.';
+$string['privacy:metadata:qpractice_session:qpracticeid'] = 'The ID of the Question Practice activity.';
+$string['privacy:metadata:qpractice_session:questionsanswered'] = 'Questions answered and marked in the session.';
+$string['privacy:metadata:qpractice_session:totalmarks'] = 'Marks available in the session.';
+$string['privacy:metadata:qpractice_session:totalnoofquestions'] = 'Questions viewed in the session.';
+$string['privacy:metadata:qpractice_session:userid'] = 'The ID of the user.';
+$string['privacy:metadata:qpractice_session_categories'] = 'The question categories chosen for each practice session.';
+$string['privacy:metadata:qpractice_session_categories:categoryid'] = 'The ID of the question category.';
+$string['privacy:metadata:qpractice_session_categories:sessionid'] = 'The ID of the practice session.';
 $string['privacy:metadata:qpractice_user_path_progress'] = 'Information about how far a student has progressed through a category path.';
 $string['privacy:metadata:qpractice_user_path_progress:currentsortorder'] = 'The position of the stage the user has currently reached.';
 $string['privacy:metadata:qpractice_user_path_progress:qpracticeid'] = 'The ID of the Question Practice activity.';
@@ -168,6 +206,8 @@ $string['setuppractice'] = 'Setup Practice';
 $string['shareofquestions'] = 'Share of questions';
 $string['showpathhistory'] = 'Show completed stages';
 $string['showpathhistory_help'] = 'When enabled, students practising on the category path see a list of every stage they have completed, with the score they reached on each, as well as their current stage. When disabled, they see only their current stage.';
+$string['stageconfetti'] = 'Throw confetti when a stage is passed';
+$string['stageconfetti_help'] = 'When enabled, students practising on the category path see a burst of confetti when they reach a stage\'s target and move on. It is not shown to people whose device is set to reduce motion.';
 $string['startpractice'] = 'Start Practice';
 $string['stoppractice'] = 'Stop practice';
 $string['submitandfinish'] = 'Submit and Finish Practice';

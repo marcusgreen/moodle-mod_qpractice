@@ -24,6 +24,7 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/course/moodleform_mod.php');
 require_once($CFG->libdir . '/questionlib.php');
+require_once(dirname(__FILE__) . '/lib.php');
 require_once(dirname(__FILE__) . '/locallib.php');
 use qbank_managecategories\helper;
 
@@ -91,6 +92,11 @@ class mod_qpractice_mod_form extends moodleform_mod {
         $mform->addHelpButton('showpathhistory', 'showpathhistory', 'qpractice');
         $mform->setDefault('showpathhistory', 0);
         $mform->hideIf('showpathhistory', 'pathmode', 'notchecked');
+
+        $mform->addElement('advcheckbox', 'stageconfetti', get_string('stageconfetti', 'qpractice'));
+        $mform->addHelpButton('stageconfetti', 'stageconfetti', 'qpractice');
+        $mform->setDefault('stageconfetti', 0);
+        $mform->hideIf('stageconfetti', 'pathmode', 'notchecked');
 
         $this->add_path_stages($mform, $banks);
 
@@ -163,10 +169,45 @@ class mod_qpractice_mod_form extends moodleform_mod {
                 $mform->setDefault($behaviour, $enabled);
             }
         }
+        $this->add_grading_elements($mform);
+
         // Add standard elements, common to all modules.
         $this->standard_coursemodule_elements();
         // Add standard buttons, common to all modules.
         $this->add_action_buttons();
+    }
+
+    /**
+     * Add the standard grade fields, and how the grade is worked out.
+     *
+     * Grades are points only; a scale is rejected in validation().
+     *
+     * @param MoodleQuickForm $mform The Moodle form object.
+     * @return void
+     */
+    protected function add_grading_elements(MoodleQuickForm $mform): void {
+        $this->standard_grading_coursemodule_elements();
+        if (!$mform->elementExists('grade')) {
+            return;
+        }
+
+        $mform->addElement(
+            'select',
+            'grademethod',
+            get_string('grademethod', 'qpractice'),
+            \mod_qpractice\grade_calculator::get_methods()
+        );
+        $mform->addHelpButton('grademethod', 'grademethod', 'qpractice');
+        $mform->setType('grademethod', PARAM_INT);
+        $mform->setDefault('grademethod', QPRACTICE_GRADE_HIGHEST);
+        $mform->hideIf('grademethod', 'grade[modgrade_type]', 'neq', 'point');
+
+        // May be left empty: the default is then worked out from the questions available.
+        $mform->addElement('text', 'grademinquestions', get_string('grademinquestions', 'qpractice'), ['size' => 3]);
+        $mform->addHelpButton('grademinquestions', 'grademinquestions', 'qpractice');
+        $mform->setType('grademinquestions', PARAM_RAW_TRIMMED);
+        $mform->hideIf('grademinquestions', 'grade[modgrade_type]', 'neq', 'point');
+        $mform->hideIf('grademinquestions', 'grademethod', 'eq', QPRACTICE_GRADE_PATH);
     }
 
     /**
@@ -786,6 +827,35 @@ class mod_qpractice_mod_form extends moodleform_mod {
             $errors['behaviour[adaptive]'] = get_string('selectonebehaviourerror', 'qpractice');
         }
 
+        $errors += $this->validate_grading($data);
+
+        return $errors;
+    }
+
+    /**
+     * Validate the grade fields: points only, path progress only in path mode, and a
+     * minimum number of questions that is empty or a whole number.
+     *
+     * @param array $data Submitted form data.
+     * @return array Errors keyed by element name.
+     */
+    protected function validate_grading(array $data): array {
+        $errors = [];
+        $grade = $data['grade'] ?? 0;
+        if ($grade < 0) {
+            // The modgrade element stores a scale as its negative id.
+            $errors['grade'] = get_string('gradescalenotsupported', 'qpractice');
+        }
+        if ($grade <= 0) {
+            return $errors;
+        }
+        if (($data['grademethod'] ?? 0) == QPRACTICE_GRADE_PATH && empty($data['pathmode'])) {
+            $errors['grademethod'] = get_string('gradepathneedspathmode', 'qpractice');
+        }
+        $minquestions = trim((string) ($data['grademinquestions'] ?? ''));
+        if ($minquestions !== '' && !ctype_digit($minquestions)) {
+            $errors['grademinquestions'] = get_string('grademinquestionsinvalid', 'qpractice');
+        }
         return $errors;
     }
 
