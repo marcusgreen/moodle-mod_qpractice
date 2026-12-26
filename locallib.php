@@ -657,24 +657,36 @@ function qpractice_get_path_history(int $qpracticeid, int $userid): array {
  * is thrown on the page the redirect leads to.
  *
  * @param int $sessionid
+ * @param stdClass $qpractice The instance, with its confetti preset and text.
  * @return void
  */
-function qpractice_queue_stage_confetti(int $sessionid): void {
+function qpractice_queue_stage_confetti(int $sessionid, stdClass $qpractice): void {
     global $SESSION;
-    $SESSION->qpractice_stageconfetti[$sessionid] = true;
+    if (($qpractice->confetti ?? '') === '') {
+        return;
+    }
+    $SESSION->qpractice_stageconfetti[$sessionid] = [
+        'preset' => $qpractice->confetti,
+        'text' => $qpractice->confettitext ?? '',
+    ];
 }
 
 /**
  * Throw any confetti queued for this session by qpractice_queue_stage_confetti(), once.
  *
+ * local_confetti throws it. It respects reduced motion and can be turned off for a course.
+ *
  * @param int $sessionid
  * @return void
  */
 function qpractice_throw_queued_stage_confetti(int $sessionid): void {
-    global $SESSION, $PAGE;
-    if (empty($SESSION->qpractice_stageconfetti[$sessionid])) {
+    global $SESSION;
+    $queued = $SESSION->qpractice_stageconfetti[$sessionid] ?? null;
+    if (!$queued) {
         return;
     }
     unset($SESSION->qpractice_stageconfetti[$sessionid]);
-    $PAGE->requires->js_call_amd('mod_qpractice/celebrate', 'init');
+    if (qpractice_confetti_available()) {
+        \local_confetti\api::throw_confetti($queued['preset'], $queued['text']);
+    }
 }

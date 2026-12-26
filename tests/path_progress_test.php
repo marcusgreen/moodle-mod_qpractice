@@ -469,8 +469,8 @@ final class path_progress_test extends \advanced_testcase {
     }
 
     /**
-     * Confetti queued when a stage is passed is thrown on the next page only, and only
-     * for the session it was queued for.
+     * Confetti queued when a stage is passed is thrown by local_confetti on the next page
+     * only, in the activity's style, and only for the session it was queued for.
      *
      * @covers ::qpractice_queue_stage_confetti
      * @covers ::qpractice_throw_queued_stage_confetti
@@ -478,13 +478,55 @@ final class path_progress_test extends \advanced_testcase {
     public function test_stage_confetti_is_thrown_once(): void {
         global $PAGE, $SESSION;
         $this->resetAfterTest(true);
+        if (!qpractice_confetti_available()) {
+            $this->markTestSkipped('local_confetti is not installed.');
+        }
 
-        qpractice_queue_stage_confetti(7);
+        qpractice_queue_stage_confetti(7, (object) ['confetti' => 'text', 'confettitext' => 'Well done']);
         qpractice_throw_queued_stage_confetti(8);
-        $this->assertStringNotContainsString('mod_qpractice/celebrate', $PAGE->requires->get_end_code());
+        $this->assertStringNotContainsString('local_confetti/confetti', $PAGE->requires->get_end_code());
 
         qpractice_throw_queued_stage_confetti(7);
-        $this->assertStringContainsString('mod_qpractice/celebrate', $PAGE->requires->get_end_code());
+        $code = $PAGE->requires->get_end_code();
+        $this->assertStringContainsString('local_confetti/confetti', $code);
+        $this->assertStringContainsString('Well done', $code);
         $this->assertEmpty($SESSION->qpractice_stageconfetti[7] ?? null);
+    }
+
+    /**
+     * An activity with no confetti queues none.
+     *
+     * @covers ::qpractice_queue_stage_confetti
+     */
+    public function test_no_confetti_queues_nothing(): void {
+        global $SESSION;
+        $this->resetAfterTest(true);
+
+        qpractice_queue_stage_confetti(7, (object) ['confetti' => '', 'confettitext' => '']);
+        $this->assertEmpty($SESSION->qpractice_stageconfetti[7] ?? null);
+    }
+
+    /**
+     * Saving empties a preset local_confetti does not know, and fills in missing fields.
+     *
+     * @covers ::qpractice_clean_confetti
+     */
+    public function test_clean_confetti(): void {
+        $qpractice = (object) [];
+        qpractice_clean_confetti($qpractice);
+        $this->assertSame('', $qpractice->confetti);
+        $this->assertSame('', $qpractice->confettitext);
+
+        $qpractice = (object) ['confetti' => 'text', 'confettitext' => '  ⭐ '];
+        qpractice_clean_confetti($qpractice);
+        $this->assertSame('text', $qpractice->confetti);
+        $this->assertSame('⭐', $qpractice->confettitext);
+
+        if (!qpractice_confetti_available()) {
+            $this->markTestSkipped('local_confetti is not installed.');
+        }
+        $qpractice = (object) ['confetti' => 'nosuchpreset', 'confettitext' => ''];
+        qpractice_clean_confetti($qpractice);
+        $this->assertSame('', $qpractice->confetti);
     }
 }

@@ -93,10 +93,7 @@ class mod_qpractice_mod_form extends moodleform_mod {
         $mform->setDefault('showpathhistory', 0);
         $mform->hideIf('showpathhistory', 'pathmode', 'notchecked');
 
-        $mform->addElement('advcheckbox', 'stageconfetti', get_string('stageconfetti', 'qpractice'));
-        $mform->addHelpButton('stageconfetti', 'stageconfetti', 'qpractice');
-        $mform->setDefault('stageconfetti', 0);
-        $mform->hideIf('stageconfetti', 'pathmode', 'notchecked');
+        $this->add_confetti_elements($mform);
 
         $this->add_path_stages($mform, $banks);
 
@@ -175,6 +172,42 @@ class mod_qpractice_mod_form extends moodleform_mod {
         $this->standard_coursemodule_elements();
         // Add standard buttons, common to all modules.
         $this->add_action_buttons();
+    }
+
+    /**
+     * The confetti thrown when a student passes a path stage, with a preview. Only
+     * offered when local_confetti, which throws it, is installed. Otherwise the
+     * saved choice is kept, so it is not lost if local_confetti is installed later.
+     *
+     * @param MoodleQuickForm $mform The Moodle form object.
+     * @return void
+     */
+    protected function add_confetti_elements(MoodleQuickForm $mform): void {
+        if (!qpractice_confetti_available()) {
+            $mform->addElement('hidden', 'confetti', '');
+            $mform->setType('confetti', PARAM_ALPHANUMEXT);
+            $mform->addElement('hidden', 'confettitext', '');
+            $mform->setType('confettitext', PARAM_TEXT);
+            return;
+        }
+        $api = \local_confetti\api::class;
+
+        $options = ['' => get_string('confettinone', 'qpractice')] + $api::get_presets();
+        $mform->addElement('select', 'confetti', get_string('confetti', 'qpractice'), $options);
+        $mform->addHelpButton('confetti', 'confetti', 'qpractice');
+        $mform->setDefault('confetti', QPRACTICE_CONFETTI_DEFAULT);
+        $mform->hideIf('confetti', 'pathmode', 'notchecked');
+
+        $mform->addElement('text', 'confettitext', get_string('confettitext', 'qpractice'), ['size' => 10]);
+        $mform->setType('confettitext', PARAM_TEXT);
+        $mform->addHelpButton('confettitext', 'confettitext', 'qpractice');
+        $mform->hideIf('confettitext', 'confetti', 'neq', 'text');
+        $mform->hideIf('confettitext', 'pathmode', 'notchecked');
+
+        $button = $api::get_preview_button('confetti', 'confettitext', 'id_confettipreview');
+        $mform->addElement('static', 'confettipreview', '', $button);
+        $mform->hideIf('confettipreview', 'confetti', 'eq', '');
+        $mform->hideIf('confettipreview', 'pathmode', 'notchecked');
     }
 
     /**

@@ -227,5 +227,26 @@ function xmldb_qpractice_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026102100, 'qpractice');
     }
 
+    if ($oldversion < 2026122600) {
+        // Confetti is thrown by local_confetti, in a style chosen for each activity.
+        $table = new xmldb_table('qpractice');
+        $field = new xmldb_field('confetti', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, null, 'showpathhistory');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('confettitext', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null, 'confetti');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('stageconfetti');
+        if ($dbman->field_exists($table, $field)) {
+            // Activities that threw confetti threw the realistic burst, so they keep it.
+            $DB->set_field('qpractice', 'confetti', 'realistic', ['stageconfetti' => 1]);
+            $dbman->drop_field($table, $field);
+        }
+
+        upgrade_mod_savepoint(true, 2026122600, 'qpractice');
+    }
+
     return true;
 }

@@ -46,7 +46,7 @@ class backup_qpractice_activity_structure_step extends backup_questions_activity
         // Define each element separated.
         $qpractice = new backup_nested_element('qpractice', ['id'], [
             'name', 'intro', 'introformat', 'topcategory', 'behaviour', 'pathmode',
-            'allowwrongonly', 'showpathhistory', 'stageconfetti', 'grade', 'grademethod', 'grademinquestions',
+            'allowwrongonly', 'showpathhistory', 'confetti', 'confettitext', 'grade', 'grademethod', 'grademinquestions',
             'timecreated', 'timemodified']);
 
         // Categories offered in free-choice mode.

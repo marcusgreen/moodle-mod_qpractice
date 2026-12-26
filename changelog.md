@@ -8,9 +8,11 @@ session, or category path progress. A minimum number of questions per session st
 short sessions counting. "Receive a grade" and "Receive a passing grade" completion
 work with it. Existing activities stay ungraded.
 
-New path mode option "Throw confetti when a stage is passed". The confetti is the
-canvas-confetti library, taken from local_confetti. It is not shown when the device is set to
-reduce motion.
+New path mode option "Throw confetti when a stage is passed", in a style chosen for each
+activity, with a preview. The confetti is thrown by the optional local_confetti plugin, as in
+qtype_brickbuild, and is not shown when the device is set to reduce motion. Without
+local_confetti no confetti is thrown. Activities that had confetti turned on keep the realistic
+style they had. The bundled copy of canvas-confetti is gone.
 
 With "Show completed stages" on, the list now ends with the stage the student is on, marked
 "New stage" until they answer a question on it.

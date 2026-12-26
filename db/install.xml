@@ -16,7 +16,8 @@
         <FIELD NAME="pathmode" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 = students follow an ordered category path with thresholds, 0 = free choice among categories"/>
         <FIELD NAME="allowwrongonly" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 = students may start a session containing only questions they previously got wrong"/>
         <FIELD NAME="showpathhistory" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 = in path mode, students see every stage they have completed, not only their current stage"/>
-        <FIELD NAME="stageconfetti" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 = in path mode, throw confetti when a student passes a stage"/>
+        <FIELD NAME="confetti" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="In path mode, the local_confetti preset thrown when a student passes a stage, or empty for no confetti"/>
+        <FIELD NAME="confettitext" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="The text or emoji thrown by the text confetti preset"/>
         <FIELD NAME="grade" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="5" COMMENT="Maximum grade, 0 for no grade item"/>
         <FIELD NAME="grademethod" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="How the grade is worked out: 1 highest, 2 average, 3 latest, 4 path progress"/>
         <FIELD NAME="grademinquestions" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Questions a session must have answered to count towards the grade, 0 for every session"/>

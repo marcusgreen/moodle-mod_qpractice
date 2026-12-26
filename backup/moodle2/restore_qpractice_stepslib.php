@@ -107,6 +107,13 @@ class restore_qpractice_activity_structure_step extends restore_questions_activi
         if (!empty($data->topcategory)) {
             $data->topcategory = $this->map_question_category((int) $data->topcategory);
         }
+        // Backups from before the confetti could be chosen have stageconfetti instead.
+        // Activities that threw confetti threw the realistic burst, so they keep it.
+        if (!isset($data->confetti)) {
+            $data->confetti = !empty($data->stageconfetti) ? 'realistic' : '';
+        }
+        $data->confettitext = $data->confettitext ?? '';
+        unset($data->stageconfetti);
 
         // Insert the qpractice record.
         $newitemid = $DB->insert_record('qpractice', $data);

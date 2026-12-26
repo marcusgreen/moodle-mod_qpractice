@@ -38,6 +38,8 @@ const QPRACTICE_GRADE_AVERAGE = grade_calculator::AVERAGE;
 const QPRACTICE_GRADE_LATEST = grade_calculator::LATEST;
 /** Grade by category path progress. */
 const QPRACTICE_GRADE_PATH = grade_calculator::PATH;
+/** The local_confetti preset new activities throw when a path stage is passed. */
+const QPRACTICE_CONFETTI_DEFAULT = 'realistic';
 
 /**
  * Returns the information on whether the module supports a feature
@@ -95,6 +97,7 @@ function qpractice_add_instance(stdClass $qpractice, ?mod_qpractice_mod_form $mf
     $minquestions = $qpractice->grademinquestions ?? '';
     $qpractice->grademinquestions = 0;
 
+    qpractice_clean_confetti($qpractice);
     $qpractice->id = $DB->insert_record('qpractice', $qpractice);
     if (!isset($qpractice->categories) || !is_array($qpractice->categories)) {
         $qpractice->categories = optional_param_array('categories', [], PARAM_INT);
@@ -138,6 +141,35 @@ function qpractice_set_min_questions(stdClass $qpractice, $value): void {
     }
     $DB->set_field('qpractice', 'grademinquestions', $qpractice->grademinquestions, ['id' => $qpractice->id]);
 }
+/**
+ * Whether local_confetti, which throws the confetti, is installed.
+ *
+ * @return bool
+ */
+function qpractice_confetti_available(): bool {
+    return class_exists(\local_confetti\api::class);
+}
+
+/**
+ * Fill in the confetti fields, emptying a preset local_confetti does not know.
+ *
+ * Activities saved without the form get no confetti. Without local_confetti the
+ * preset cannot be checked, so the saved one is kept for when it is installed.
+ *
+ * @param stdClass $qpractice The instance about to be saved.
+ * @return void
+ */
+function qpractice_clean_confetti(stdClass $qpractice): void {
+    $qpractice->confetti = (string) ($qpractice->confetti ?? '');
+    $qpractice->confettitext = core_text::substr(trim((string) ($qpractice->confettitext ?? '')), 0, 255);
+    if (
+        $qpractice->confetti !== '' && qpractice_confetti_available()
+            && !\local_confetti\api::is_preset($qpractice->confetti)
+    ) {
+        $qpractice->confetti = '';
+    }
+}
+
 /**
  * Update the linked categories available for this instance of qpractice
  *
@@ -238,6 +270,7 @@ function qpractice_update_instance(stdClass $qpractice, ?mod_qpractice_mod_form 
         $category = array_flip($qpractice->categories);
         $qpractice->topcategory = array_pop($category);
     }
+    qpractice_clean_confetti($qpractice);
     $minquestions = $qpractice->grademinquestions ?? '';
     unset($qpractice->grademinquestions);
     $DB->update_record('qpractice', $qpractice);

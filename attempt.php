@@ -92,9 +92,7 @@ if (data_submitted()) {
                     'category' => format_string($status->categoryname),
                 ];
                 \core\notification::add(get_string('pathtargetunlocked', 'qpractice', $a), \core\notification::SUCCESS);
-                if (!empty($qpractice->stageconfetti)) {
-                    qpractice_queue_stage_confetti($sessionid);
-                }
+                qpractice_queue_stage_confetti($sessionid, $qpractice);
             }
         }
 

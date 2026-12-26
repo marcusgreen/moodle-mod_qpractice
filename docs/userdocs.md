@@ -123,6 +123,19 @@ Things to know:
 - If you later remove the stage a link points to, the form asks you to choose
   another category before it saves.
 
+#### Confetti
+
+**Throw confetti when a stage is passed** sets the confetti students see when they
+reach a stage's target and move on: Realistic (the default), Fireworks, Snow, Rain,
+School pride, Emoji, Text, or No confetti. With Text, **Confetti text** sets the text
+or emoji to throw, such as ⭐. A preview button shows it. It isn't thrown for students
+whose device asks for reduced motion, or in a course where confetti has been turned off.
+
+This setting appears only when the
+[Confetti plugin](https://github.com/marcusgreen/moodle-local_confetti) (`local_confetti`)
+is installed. Without it, no confetti is thrown, and each activity's choice is kept for
+when it is installed.
+
 #### How the stage score works
 
 - The score is the marks the student has earned as a percentage of the marks
