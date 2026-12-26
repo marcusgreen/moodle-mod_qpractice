@@ -11,6 +11,7 @@ New features
 - Students can practise only the questions they previously got wrong, if the activity allows it.
 - Progress is shown during a session, and the session summary has a score for each category.
 - Activities can be backed up, restored and duplicated with their categories and student data.
+- Moodle Playground demo, with a "Preview in Moodle Playground" badge in the readme.
 
 Changes
 - Students see only their own past sessions. Teachers see everyone's.
