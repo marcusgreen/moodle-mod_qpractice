@@ -269,5 +269,13 @@ function xmldb_qpractice_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026122800, 'qpractice');
     }
 
+    if ($oldversion < 2026122801) {
+        // Deleting an activity or a user's data used to leave the students' answers behind.
+        require_once(__DIR__ . '/upgradelib.php');
+        qpractice_upgrade_delete_orphaned_answers();
+
+        upgrade_mod_savepoint(true, 2026122801, 'qpractice');
+    }
+
     return true;
 }

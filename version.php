@@ -27,7 +27,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version   = 2026122800;      // The current plugin version (Date: YYYYMMDDXX).
+$plugin->version   = 2026122801;      // The current plugin version (Date: YYYYMMDDXX).
 $plugin->requires  = 2026042000;      // Requires Moodle 5.2.
 $plugin->component = 'mod_qpractice'; // To check on upgrade, that plugin sits in correct place.
 $plugin->maturity  = MATURITY_BETA;

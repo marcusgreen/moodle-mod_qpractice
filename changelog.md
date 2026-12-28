@@ -25,6 +25,8 @@ Fixed: finishing a session counted an unanswered last question as wrong, and cou
 last question again if the finish was submitted twice.
 Fixed: reordering or removing category path stages moved students who had started the path
 to a different category. They now follow the category they were on.
+Fixed: deleting an activity or a user's data left the students' answers in the database. The
+upgrade permanently deletes answers left behind in this way.
 
 ### Moodle Question practice 1.4 October 2025
 
