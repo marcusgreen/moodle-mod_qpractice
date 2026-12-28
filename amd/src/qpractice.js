@@ -24,6 +24,10 @@
 import {getStrings} from 'core/str';
 import Templates from 'core/templates';
 import Notification from 'core/notification';
+import Pending from 'core/pending';
+
+/** Sent to the form when its question banks have been replaced. */
+const BANKS_CHANGED = 'mod_qpractice/banksChanged';
 
 const SELECTORS = {
     category: 'input[type="checkbox"][data-qp-category]',
@@ -31,6 +35,7 @@ const SELECTORS = {
     row: '.fitem',
     tools: '[data-region="qp-category-tools"]',
     total: '[data-region="qp-category-total"]',
+    branch: '.qp-category-branch',
     branchCount: '[data-region="qp-branch-count"]',
     filter: '[data-action="qp-filter"]',
     selectAll: '[data-action="qp-select-all"]',
@@ -45,13 +50,18 @@ const setupOtherBanks = () => {
     if (!select) {
         return;
     }
-    const blocks = document.querySelectorAll(SELECTORS.bank);
+    const form = select.closest('form');
+    const pathMode = form.querySelector('input[type="checkbox"][name="pathmode"]');
     const update = () => {
-        blocks.forEach(block => {
-            block.hidden = block.id !== 'qp-otherbank-' + select.value;
+        form.querySelectorAll(SELECTORS.bank).forEach(block => {
+            // The form's own rules hide the categories in path mode, but not those added later.
+            block.hidden = pathMode.checked || block.id !== 'qp-otherbank-' + select.value;
         });
+        select.closest(SELECTORS.row).classList.toggle('d-none', !select.options.length);
     };
     select.addEventListener('change', update);
+    pathMode.addEventListener('change', update);
+    form.addEventListener(BANKS_CHANGED, update);
     update();
 };
 
@@ -113,16 +123,14 @@ const setupCategories = async() => {
         return;
     }
     const form = tools.closest('form');
-    const categories = readCategories(form);
-    if (!categories.length) {
-        return;
-    }
-    const parents = categories.filter(c => c.descendants.length);
+    const bankSelect = document.getElementById('id_otherbankselect');
+    let categories = [];
+    let parents = [];
     const filter = tools.querySelector(SELECTORS.filter);
     const selectAll = tools.querySelector(SELECTORS.selectAll);
     const clearAll = tools.querySelector(SELECTORS.clearAll);
     const total = tools.querySelector(SELECTORS.total);
-    const isShownBank = category => !category.bank || !category.bank.hidden;
+    const isShownBank = category => !category.bank || category.bank.id === 'qp-otherbank-' + bankSelect.value;
     let updateNumber = 0;
 
     const update = async() => {
@@ -189,25 +197,47 @@ const setupCategories = async() => {
         }
     };
 
-    await Promise.all(parents.map(async c => {
-        const {html, js} = await Templates.renderForPromise('mod_qpractice/category_branch', {name: c.name});
-        Templates.appendNodeContents(c.checkbox.parentElement, html, js);
-        const branch = c.checkbox.parentElement.querySelector('.qp-category-branch');
-        c.count = branch.querySelector(SELECTORS.branchCount);
-        branch.addEventListener('click', e => {
-            switch (e.target.closest('[data-action]')?.dataset.action) {
-                case 'qp-branch-all':
-                    change([c, ...c.descendants], []);
-                    break;
-                case 'qp-branch-inside':
-                    change(c.descendants, [c]);
-                    break;
-                case 'qp-branch-clear':
-                    change([], [c, ...c.descendants]);
-                    break;
+    /**
+     * Read the categories on the form, and add a menu to each parent that has none yet.
+     */
+    const load = async() => {
+        const loaded = readCategories(form);
+        const loadedParents = loaded.filter(c => c.descendants.length);
+        await Promise.all(loadedParents.map(async c => {
+            const holder = c.checkbox.parentElement;
+            if (!holder.querySelector(SELECTORS.branch)) {
+                const {html, js} = await Templates.renderForPromise('mod_qpractice/category_branch', {name: c.name});
+                // Another load may have added it in the meantime.
+                if (!holder.querySelector(SELECTORS.branch)) {
+                    Templates.appendNodeContents(holder, html, js);
+                }
             }
-        });
-    }));
+            c.count = holder.querySelector(SELECTORS.branchCount);
+        }));
+        categories = loaded;
+        parents = loadedParents;
+        await applyFilter();
+        tools.hidden = !categories.length;
+    };
+
+    form.addEventListener('click', e => {
+        const action = e.target.closest(SELECTORS.branch + ' [data-action]')?.dataset.action;
+        const c = action && parents.find(parent => parent.row === e.target.closest(SELECTORS.row));
+        if (!c) {
+            return;
+        }
+        switch (action) {
+            case 'qp-branch-all':
+                change([c, ...c.descendants], []);
+                break;
+            case 'qp-branch-inside':
+                change(c.descendants, [c]);
+                break;
+            case 'qp-branch-clear':
+                change([], [c, ...c.descendants]);
+                break;
+        }
+    });
 
     const targets = () => categories.filter(c => isShownBank(c) && c.matches);
     selectAll.addEventListener('click', () => change(targets(), []));
@@ -225,8 +255,9 @@ const setupCategories = async() => {
         }
     });
 
-    await applyFilter();
-    tools.hidden = false;
+    form.addEventListener(BANKS_CHANGED, () => load().catch(Notification.exception));
+
+    await load();
 };
 
 /**
@@ -268,7 +299,111 @@ const setupGotoCategories = () => {
     update();
 };
 
+/**
+ * Replace the question banks on the form with those of another copy of it, keeping what the
+ * teacher has selected.
+ *
+ * @param {HTMLElement} form
+ * @param {Document} page A page holding the other copy.
+ */
+const replaceBanks = (form, page) => {
+    const select = form.querySelector('#id_otherbankselect');
+    const newSelect = page.querySelector('#id_otherbankselect');
+    const oldBlocks = new Map([...form.querySelectorAll(SELECTORS.bank)].map(block => [block.id, block]));
+    const oldOptions = new Map([...select.options].map(option => [option.value, option]));
+    const blocks = [];
+
+    // Banks already on the form keep their own checkboxes, as they may have changed since.
+    page.querySelectorAll(SELECTORS.bank).forEach(block => {
+        blocks.push(oldBlocks.get(block.id) ?? document.importNode(block, true));
+        oldBlocks.delete(block.id);
+    });
+    const options = [...newSelect.options].map(option => document.importNode(option, true));
+    // So do banks with a selected category that the other copy left out.
+    oldBlocks.forEach((block, id) => {
+        if (block.querySelector(SELECTORS.category + ':checked')) {
+            blocks.push(block);
+            options.push(oldOptions.get(id.replace('qp-otherbank-', '')));
+        }
+    });
+
+    const shown = newSelect.value;
+    select.replaceChildren(...options);
+    select.value = shown || (options[0]?.value ?? '');
+    form.querySelectorAll(SELECTORS.bank).forEach(block => {
+        if (!blocks.includes(block)) {
+            block.remove();
+        }
+    });
+    form.querySelector(SELECTORS.tools).closest(SELECTORS.row).after(...blocks);
+
+    // The path stages choose from the same banks.
+    form.querySelectorAll('select[name^="pathstagecategory["]').forEach(stage => {
+        const newStage = page.querySelector(`select[name="${CSS.escape(stage.name)}"]`)
+            ?? page.querySelector('select[name^="pathstagecategory["]');
+        const chosen = stage.selectedOptions[0];
+        const value = stage.value;
+        const stageOptions = [...newStage.options].map(option => document.importNode(option, true));
+        if (chosen && !stageOptions.some(option => option.value === value)) {
+            stageOptions.push(chosen);
+        }
+        stage.replaceChildren(...stageOptions);
+        stage.value = value;
+    });
+
+    const none = '[data-region="qp-bankcourse-none"]';
+    form.querySelector(none).hidden = page.querySelector(none).hidden;
+    form.dispatchEvent(new CustomEvent(BANKS_CHANGED));
+};
+
+/**
+ * Show the question banks of the course chosen from the dropdown, without reloading the page.
+ *
+ * The form is submitted in the background with its "Show question banks" button, which
+ * redisplays it without saving, and the banks are taken from the page that comes back.
+ */
+const setupBankCourse = () => {
+    const button = document.getElementById('id_bankcourseshow');
+    if (!button) {
+        return;
+    }
+    // Only needed without JavaScript.
+    button.closest(SELECTORS.row).classList.add('d-none');
+
+    const form = button.closest('form');
+    const course = document.getElementById('id_bankcourse');
+    let request = null;
+    course.addEventListener('change', async() => {
+        const pending = new Pending('mod_qpractice/bankcourse');
+        request?.abort();
+        const thisRequest = request = new AbortController();
+        const data = new FormData(form);
+        data.append(button.name, button.value);
+        course.setAttribute('aria-busy', 'true');
+        form.querySelector(SELECTORS.tools).closest(SELECTORS.row).classList.add('opacity-50');
+        try {
+            const response = await fetch(form.action, {method: 'POST', body: data, signal: thisRequest.signal});
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            if (!response.ok || !page.getElementById('id_otherbankselect')) {
+                throw new Error('The question banks could not be loaded');
+            }
+            replaceBanks(form, page);
+        } catch (error) {
+            if (thisRequest === request) {
+                // Reload the whole form instead, which also shows any error, such as being logged out.
+                button.click();
+            }
+        }
+        if (thisRequest === request) {
+            course.removeAttribute('aria-busy');
+            form.querySelector(SELECTORS.tools).closest(SELECTORS.row).classList.remove('opacity-50');
+        }
+        pending.resolve();
+    });
+};
+
 export const init = () => {
+    setupBankCourse();
     setupGotoCategories();
     setupOtherBanks();
     setupCategories().catch(Notification.exception);

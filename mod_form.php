@@ -44,6 +44,12 @@ class mod_qpractice_mod_form extends moodleform_mod {
     /** @var array HTML shown by the stage category autocomplete, keyed by category id. */
     protected static array $categoryoptionhtml = [];
 
+    /** @var array|null The question banks the user may use, once found. */
+    protected ?array $allowedbanks = null;
+
+    /** @var array|null The category ids saved for this activity, once read. */
+    protected ?array $savedcategoryids = null;
+
     /**
      * Create the interface elements
      *
@@ -78,7 +84,8 @@ class mod_qpractice_mod_form extends moodleform_mod {
         } else {
             $currentbehaviour = '';
         }
-        $banks = $this->get_categories($COURSE->id);
+        $bankcourseid = $this->add_bank_course($mform, $COURSE);
+        $banks = $this->get_categories($COURSE->id, $bankcourseid, $this->get_category_ids_in_use());
 
         $mform->addElement('advcheckbox', 'pathmode', get_string('pathmode', 'qpractice'));
         $mform->addHelpButton('pathmode', 'pathmode', 'qpractice');
@@ -98,44 +105,48 @@ class mod_qpractice_mod_form extends moodleform_mod {
 
         $this->add_path_stages($mform, $banks);
 
-        $banks = array_values($banks);
-        if (count($banks) <= 1) {
+        if (count($banks) <= 1 && !$mform->elementExists('bankcourse')) {
             // Only one bank available: show its categories directly, no dropdown needed.
             $this->add_category_tools($mform);
             foreach ($banks as $bank) {
                 $this->add_categories($mform, $bank->items);
             }
         } else {
-            // Multiple banks: a dropdown at the top of the display selects which bank's
-            // categories are shown. Only one bank is visible at a time; selecting another
-            // hides the current one. Hidden categories still remain selectable/submitted.
-            $selectedids = $this->get_selected_category_ids();
-            $preselect = 0;
-            $found = false;
+            // A dropdown at the top of the display selects which bank's categories are shown.
+            // Only one bank is visible at a time; selecting another hides the current one.
+            // Hidden categories still remain selectable/submitted.
+            $banks = array_column($banks, null, 'cmid');
             $options = [];
-            foreach ($banks as $i => $bank) {
+            foreach ($banks as $cmid => $bank) {
                 // The count covers every category in the bank, at any depth.
                 $total = array_sum(array_map([self::class, 'count_all_questions'], $bank->items));
-                $options[$i] = $bank->name . ' (' . $total . ')';
-                if (!$found && $this->bank_has_selected($bank->items, $selectedids)) {
-                    $preselect = $i;
-                    $found = true;
-                }
+                $options[$cmid] = $bank->name . ' (' . $total . ')';
             }
+            $preselect = $this->get_preselected_bank($banks);
 
             $mform->addElement('select', 'otherbankselect', get_string('questionbank', 'qpractice'), $options);
             $mform->setDefault('otherbankselect', $preselect);
+            if (optional_param('bankcourseshow', '', PARAM_RAW) !== '') {
+                // Show the chosen course's bank, not the one that was being shown.
+                $mform->setConstant('otherbankselect', $preselect);
+            }
             $this->add_category_tools($mform);
 
-            foreach ($banks as $i => $bank) {
-                $divattrs = ['id' => 'qp-otherbank-' . $i, 'class' => 'qp-otherbank'];
-                if ($i !== $preselect) {
+            foreach ($banks as $cmid => $bank) {
+                $divattrs = ['id' => 'qp-otherbank-' . $cmid, 'class' => 'qp-otherbank'];
+                if ($cmid !== $preselect) {
                     $divattrs['hidden'] = 'hidden';
                 }
                 $mform->addElement('html', html_writer::start_tag('div', $divattrs));
                 $this->add_categories($mform, $bank->items);
                 $mform->addElement('html', html_writer::end_tag('div'));
             }
+        }
+
+        $hiddencount = count($this->get_hidden_category_ids());
+        if ($hiddencount) {
+            $mform->addElement('static', 'hiddencategories', '', get_string('hiddencategories', 'qpractice', $hiddencount));
+            $mform->hideIf('hiddencategories', 'pathmode', 'checked');
         }
 
         // Free-choice category checkboxes (and the bank picker) are only relevant when
@@ -244,72 +255,202 @@ class mod_qpractice_mod_form extends moodleform_mod {
     /**
      * Return the selectable question categories, grouped by question bank.
      *
-     * Includes the question banks in the given course plus any shareable banks
-     * the user may use that live within this course's category hierarchy (or at
-     * site level). Each returned bank carries its full category tree so the tree
-     * can be rendered with question counts and descriptions.
+     * Building a bank's category tree is slow, so only the banks of one course are returned,
+     * plus any others holding the given categories. All of them must be banks the user may
+     * use, whatever ids are given. Each returned bank carries its full category tree so the
+     * tree can be rendered with question counts and descriptions.
      *
-     * @param int $courseid The course id to fetch categories for.
-     * @return array List of banks, each a stdClass with ->name and ->items (category tree).
+     * @param int $courseid The course the activity is in.
+     * @param int|null $bankcourseid The course whose banks to return, by default the same one.
+     * @param array $categoryids Categories whose banks are returned whichever course they are in.
+     * @return array List of banks, each a stdClass with ->cmid, ->courseid, ->name and ->items
+     *     (category tree). Those of the chosen course come first.
      */
-    public function get_categories(int $courseid): array {
-        global $DB, $PAGE;
-
-        $module = $DB->get_record('modules', ['name' => 'qbank']);
-        if (!$module) {
+    public function get_categories(int $courseid, ?int $bankcourseid = null, array $categoryids = []): array {
+        $bankcourseid ??= $courseid;
+        $allowed = $this->get_allowed_banks($courseid);
+        if (!$allowed) {
+            \core\notification::add(get_string('noquestionbanks', 'qpractice'), \core\notification::WARNING);
             return [];
         }
 
-        // Collect candidate qbank course-module ids, mapped to whether the bank is
-        // "shared" (from another context). This course's own banks come first and
-        // are not shared, so they display up front.
-        $cmids = [];
-        $localbanks = $DB->get_records(
-            'course_modules',
-            ['module' => $module->id, 'course' => $courseid, 'deletioninprogress' => 0]
-        );
-        foreach ($localbanks as $cm) {
-            $cmids[$cm->id] = false;
+        $chosen = array_filter($allowed, fn($bank) => $bank->courseid == $bankcourseid);
+        $inuse = array_intersect_key($allowed, $this->get_bank_cmids($categoryids));
+        $banks = [];
+        foreach ($chosen + $inuse as $cmid => $bank) {
+            $bank->items = $this->build_category_items($cmid);
+            if (empty($bank->items)) {
+                continue;
+            }
+            if ($bank->courseid != $bankcourseid) {
+                $bank->name = get_string('questionbankincourse', 'qpractice', $bank);
+            }
+            $banks[] = $bank;
         }
+        return $banks;
+    }
 
-        // ...then shareable banks the user may use, limited to this course's
-        // category ancestry (or site-level shared resources).
+    /**
+     * Return the question banks the user may use in this activity, without their categories.
+     *
+     * These are all the banks in the activity's course, then the shareable banks the user may
+     * use in courses in the same course category or one above it, or on the site front page.
+     *
+     * @param int $courseid The course the activity is in.
+     * @return array [cmid => stdClass with ->cmid, ->courseid, ->course (its name) and ->name]
+     */
+    protected function get_allowed_banks(int $courseid): array {
+        if ($this->allowedbanks !== null) {
+            return $this->allowedbanks;
+        }
+        $describe = fn(\cm_info $cm) => (object) [
+            'cmid' => $cm->id,
+            'courseid' => $cm->course,
+            'course' => format_string($cm->get_course()->fullname),
+            'name' => format_string($cm->name),
+        ];
+
+        $banks = [];
+        foreach (get_fast_modinfo($courseid)->get_instances_of('qbank') as $cm) {
+            if (!$cm->deletioninprogress) {
+                $banks[$cm->id] = $describe($cm);
+            }
+        }
+        ksort($banks);
+
         $allowedcats = $this->get_category_ancestry($courseid);
         $sharedbanks = \core_question\local\bank\question_bank_helper::get_activity_instances_with_shareable_questions(
             havingcap: ['moodle/question:useall'],
         );
         foreach ($sharedbanks as $bank) {
-            $bankcourse = $bank->cminfo->get_course();
-            if (
-                ($bankcourse->id == SITEID || isset($allowedcats[$bankcourse->category]))
-                    && !isset($cmids[$bank->cminfo->id])
-            ) {
-                $cmids[$bank->cminfo->id] = true;
+            $cm = $bank->cminfo;
+            $bankcourse = $cm->get_course();
+            if ($bankcourse->id == SITEID || isset($allowedcats[$bankcourse->category])) {
+                $banks[$cm->id] ??= $describe($cm);
             }
         }
+        $this->allowedbanks = $banks;
+        return $banks;
+    }
 
-        if (empty($cmids)) {
-            $msg = get_string('noquestionbanks', 'qpractice');
-            \core\notification::add($msg, \core\notification::WARNING);
+    /**
+     * Return the question banks that hold the given categories.
+     *
+     * @param array $categoryids
+     * @return array Set of course module ids, keyed by id.
+     */
+    protected function get_bank_cmids(array $categoryids): array {
+        global $DB;
+        if (!$categoryids) {
             return [];
         }
+        [$insql, $params] = $DB->get_in_or_equal(array_unique($categoryids), SQL_PARAMS_NAMED);
+        $sql = "SELECT DISTINCT ctx.instanceid, ctx.instanceid AS cmid
+                  FROM {question_categories} qc
+                  JOIN {context} ctx ON ctx.id = qc.contextid AND ctx.contextlevel = :level
+                 WHERE qc.id $insql";
+        return $DB->get_records_sql_menu($sql, $params + ['level' => CONTEXT_MODULE]);
+    }
 
-        // Build the full category tree (with counts and descriptions) for each bank.
-        $banks = [];
-        foreach ($cmids as $cmid => $shared) {
-            $items = $this->build_category_items($cmid);
-            if (empty($items)) {
-                continue;
-            }
-            $cm = get_coursemodule_from_id('qbank', $cmid);
-            $banks[] = (object) [
-                'name' => format_string($cm->name),
-                'items' => $items,
-                'shared' => $shared,
-            ];
+    /**
+     * Return the categories the activity uses: those saved, and those chosen on the form
+     * when it is being reloaded or saved.
+     *
+     * @return array Category ids.
+     */
+    protected function get_category_ids_in_use(): array {
+        $stages = $this->get_path_stages();
+        return array_filter(array_merge(
+            $this->get_selected_category_ids(),
+            array_column($stages, 'categoryid'),
+            array_column($stages, 'gotocategoryid'),
+            array_keys(array_filter(optional_param_array('categories', [], PARAM_INT))),
+            optional_param_array('pathstagecategory', [], PARAM_INT),
+            optional_param_array('pathstagegotocategory', [], PARAM_INT)
+        ));
+    }
+
+    /**
+     * Add the choice of course whose question banks are shown, if other courses have any.
+     *
+     * @param MoodleQuickForm $mform The Moodle form object.
+     * @param stdClass $course The course the activity is in.
+     * @return int The id of the chosen course.
+     */
+    protected function add_bank_course(MoodleQuickForm $mform, stdClass $course): int {
+        $names = [];
+        $counts = [$course->id => 0];
+        foreach ($this->get_allowed_banks($course->id) as $bank) {
+            $names[$bank->courseid] = $bank->course;
+            $counts[$bank->courseid] = ($counts[$bank->courseid] ?? 0) + 1;
         }
+        unset($names[$course->id]);
+        if (!$names) {
+            return $course->id;
+        }
+        \core_collator::asort($names);
+        $names = [$course->id => format_string($course->fullname)] + $names;
 
-        return $banks;
+        $options = [];
+        foreach ($names as $id => $name) {
+            $options[$id] = get_string($counts[$id] == 1 ? 'bankcourseoption' : 'bankcourseoptions', 'qpractice', (object) [
+                'course' => $name,
+                'count' => $counts[$id],
+            ]);
+        }
+        $mform->addElement('select', 'bankcourse', get_string('bankcourse', 'qpractice'), $options);
+        $mform->addHelpButton('bankcourse', 'bankcourse', 'qpractice');
+        $mform->setDefault('bankcourse', $course->id);
+        // Reloads the form with the chosen course's banks. JavaScript submits it in the
+        // background, and swaps in the banks from the page that comes back.
+        $mform->registerNoSubmitButton('bankcourseshow');
+        $mform->addElement('submit', 'bankcourseshow', get_string('bankcourseshow', 'qpractice'), [
+            'onclick' => 'skipClientValidation = true;',
+            'data-skip-validation' => 1,
+            'data-no-submit' => 1,
+        ]);
+
+        $chosen = optional_param('bankcourse', $course->id, PARAM_INT);
+        $chosen = isset($options[$chosen]) ? $chosen : (int) $course->id;
+        $attributes = ['class' => 'alert alert-info', 'role' => 'status', 'data-region' => 'qp-bankcourse-none'];
+        if ($counts[$chosen]) {
+            $attributes['hidden'] = 'hidden';
+        }
+        $mform->addElement('html', html_writer::div(get_string('bankcoursenone', 'qpractice'), '', $attributes));
+        return $chosen;
+    }
+
+    /**
+     * Return the saved categories that cannot be shown on the form, because the user may not
+     * use their question bank. They are kept when the form is saved.
+     *
+     * @return array Category ids.
+     */
+    protected function get_hidden_category_ids(): array {
+        global $DB;
+        $hidden = array_filter(
+            $this->get_selected_category_ids(),
+            fn($id) => !$this->_form->elementExists("categories[$id]")
+        );
+        if (!$hidden) {
+            return [];
+        }
+        // Leave out any that have been deleted.
+        [$insql, $params] = $DB->get_in_or_equal($hidden);
+        return $DB->get_fieldset_select('question_categories', 'id', "id $insql", $params);
+    }
+
+    /**
+     * Keep the saved categories the form could not show.
+     *
+     * @param stdClass $data The submitted data, passed by reference.
+     * @return void
+     */
+    public function data_postprocessing($data) {
+        parent::data_postprocessing($data);
+        foreach ($this->get_hidden_category_ids() as $id) {
+            $data->categories[$id] = 1;
+        }
     }
 
     /**
@@ -359,7 +500,37 @@ class mod_qpractice_mod_form extends moodleform_mod {
         if (empty($this->_instance)) {
             return [];
         }
-        return $DB->get_fieldset_select('qpractice_categories', 'categoryid', 'qpracticeid = ?', [$this->_instance]);
+        $this->savedcategoryids ??= $DB->get_fieldset_select(
+            'qpractice_categories',
+            'categoryid',
+            'qpracticeid = ?',
+            [$this->_instance]
+        );
+        return $this->savedcategoryids;
+    }
+
+    /**
+     * Return the bank to show first: the first of a course just chosen, else the one already
+     * being shown, else the first with a selected category.
+     *
+     * @param array $banks [cmid => bank], with those of the chosen course first.
+     * @return int|null Course module id of the bank, or null if there are none.
+     */
+    protected function get_preselected_bank(array $banks): ?int {
+        if (optional_param('bankcourseshow', '', PARAM_RAW) !== '') {
+            return array_key_first($banks);
+        }
+        $shown = optional_param('otherbankselect', 0, PARAM_INT);
+        if (isset($banks[$shown])) {
+            return $shown;
+        }
+        $selectedids = $this->get_selected_category_ids();
+        foreach ($banks as $cmid => $bank) {
+            if ($this->bank_has_selected($bank->items, $selectedids)) {
+                return $cmid;
+            }
+        }
+        return array_key_first($banks);
     }
 
     /**
@@ -838,9 +1009,10 @@ class mod_qpractice_mod_form extends moodleform_mod {
      * @return void This method modifies the $mform object by adding checkboxes.
      */
     public function add_categories($mform, $categories, $depth = 0, int $parentid = 0) {
+        $savedids = $this->get_selected_category_ids();
         foreach ($categories as $c) {
-            // Skip categories with no children and no questions.
-            if (!isset($c->children) && $c->questioncount == 0) {
+            // Skip categories with no children and no questions, unless there is one to untick.
+            if (!isset($c->children) && $c->questioncount == 0 && !in_array($c->id, $savedids)) {
                 continue;
             }
 
@@ -974,7 +1146,7 @@ class mod_qpractice_mod_form extends moodleform_mod {
                 return $checked != 0;
             });
 
-            if (!$selected) {
+            if (!$selected && !$this->get_hidden_category_ids()) {
                 // Anchor the error to the always-present tools that sit above the list.
                 $errors['select_all_none'] = get_string('nocategoriesselected', 'qpractice');
             }
