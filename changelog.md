@@ -1,32 +1,27 @@
 ### Moodle Question practice Next release
 
-Lint fixes to styles.css
+Requires Moodle 5.2.
 
-Gradebook integration. An activity can have a maximum grade (points only), worked out
-from the highest session, the average of all sessions (weighted by marks), the latest
-session, or category path progress. A minimum number of questions per session stops
-short sessions counting. "Receive a grade" and "Receive a passing grade" completion
-work with it. Existing activities stay ungraded.
+New features
+- Category path: students work through question categories in stages, moving on when they reach
+  a target score. Optionally show completed stages, and throw confetti when a stage is passed
+  (needs the local_confetti plugin).
+- Grades: send a grade to the gradebook from the highest, average or latest session, or from
+  category path progress. Existing activities stay ungraded.
+- Students can practise only the questions they previously got wrong, if the activity allows it.
+- Progress is shown during a session, and the session summary has a score for each category.
+- Activities can be backed up, restored and duplicated with their categories and student data.
 
-New path mode option "Throw confetti when a stage is passed", in a style chosen for each
-activity, with a preview. The confetti is thrown by the optional local_confetti plugin, as in
-qtype_brickbuild, and is not shown when the device is set to reduce motion. Without
-local_confetti no confetti is thrown. Activities that had confetti turned on keep the realistic
-style they had. The bundled copy of canvas-confetti is gone.
+Changes
+- Students see only their own past sessions. Teachers see everyone's.
+- Teachers no longer see "Create a new session" unless they have permission to practise.
+- A session finishes when there are no more questions.
 
-With "Show completed stages" on, the list now ends with the stage the student is on, marked
-"New stage" until they answer a question on it.
-
-When an activity offers only one behaviour, the start session form shows it as text instead
-of a dropdown with one choice.
-
-Fixed: the answer submitted with "View next question" was lost under deferred feedback.
-Fixed: finishing a session counted an unanswered last question as wrong, and counted the
-last question again if the finish was submitted twice.
-Fixed: reordering or removing category path stages moved students who had started the path
-to a different category. They now follow the category they were on.
-Fixed: deleting an activity or a user's data left the students' answers in the database. The
-upgrade permanently deletes answers left behind in this way.
+Fixes
+- The last answer in a session is always counted, and only once.
+- Deleting an activity or a user's data also deletes the students' answers. Upgrading
+  permanently deletes answers left behind by earlier deletions.
+- The privacy export includes the categories and answers of each session.
 
 ### Moodle Question practice 1.4 October 2025
 
