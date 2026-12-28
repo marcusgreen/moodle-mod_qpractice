@@ -27,7 +27,6 @@ Track how long students spend on practice sessions. This could take two forms:
 
 - **Per-question statistics**: facility and discrimination per question, to spot poor or too-easy questions.
 - **Student progress over time**: a chart of score trend per category.
-- **Data export**: CSV/Excel export of sessions, if Report Builder doesn't already cover it.
 
 ## Category path
 

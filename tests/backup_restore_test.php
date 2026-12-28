@@ -22,6 +22,7 @@
  * @copyright  2026
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 namespace mod_qpractice;
 
 use backup;

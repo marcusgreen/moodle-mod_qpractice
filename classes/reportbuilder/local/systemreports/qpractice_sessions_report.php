@@ -15,6 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace mod_qpractice\reportbuilder\local\systemreports;
+
 use core_reportbuilder\local\helpers\database;
 use core_reportbuilder\system_report;
 use mod_qpractice\reportbuilder\local\entities\sessions;
