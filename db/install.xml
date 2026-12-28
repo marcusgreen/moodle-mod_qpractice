@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="mod/qpractice/db" VERSION="2026102100" COMMENT="XMLDB file for Moodle mod/qpractice"
+<XMLDB PATH="mod/qpractice/db" VERSION="20261228" COMMENT="XMLDB file for Moodle mod/qpractice"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -104,6 +104,7 @@
         <FIELD NAME="qpracticeid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="currentsortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="sortorder of the stage the user is currently on"/>
+        <FIELD NAME="categoryid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Question category of the current stage, used to find the stage again when the path is edited, 0 if not known"/>
         <FIELD NAME="stagecorrect" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="5" COMMENT="Marks obtained so far on the current stage"/>
         <FIELD NAME="stagetotal" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="5" COMMENT="Marks available so far on the current stage"/>
         <FIELD NAME="stageanswered" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Questions answered so far on the current stage"/>

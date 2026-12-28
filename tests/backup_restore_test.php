@@ -211,6 +211,7 @@ final class backup_restore_test extends \advanced_testcase {
             MUST_EXIST
         );
         $this->assertEquals(0, $progress->currentsortorder);
+        $this->assertEquals($stages[0]->categoryid, $progress->categoryid);
         $this->assertEquals(1, $progress->stageanswered);
         $this->assertEquals(1, $progress->stagecorrect);
 

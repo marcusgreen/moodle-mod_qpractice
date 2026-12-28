@@ -73,6 +73,7 @@ class provider implements
             'qpracticeid' => 'privacy:metadata:qpractice_user_path_progress:qpracticeid',
             'userid' => 'privacy:metadata:qpractice_user_path_progress:userid',
             'currentsortorder' => 'privacy:metadata:qpractice_user_path_progress:currentsortorder',
+            'categoryid' => 'privacy:metadata:qpractice_user_path_progress:categoryid',
             'stagecorrect' => 'privacy:metadata:qpractice_user_path_progress:stagecorrect',
             'stagetotal' => 'privacy:metadata:qpractice_user_path_progress:stagetotal',
             'stageanswered' => 'privacy:metadata:qpractice_user_path_progress:stageanswered',
@@ -215,6 +216,7 @@ class provider implements
             if ($progress) {
                 writer::with_context($context)->export_data(['pathprogress'], (object) [
                     'currentsortorder' => $progress->currentsortorder,
+                    'categoryid' => $progress->categoryid,
                     'stagecorrect' => $progress->stagecorrect,
                     'stagetotal' => $progress->stagetotal,
                     'stageanswered' => $progress->stageanswered,

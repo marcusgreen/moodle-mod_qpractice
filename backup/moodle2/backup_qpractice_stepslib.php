@@ -71,7 +71,7 @@ class backup_qpractice_activity_structure_step extends backup_questions_activity
         // Each student's position in the path.
         $pathprogresses = new backup_nested_element('pathprogresses');
         $pathprogress = new backup_nested_element('pathprogress', ['id'], [
-            'userid', 'currentsortorder', 'stagecorrect', 'stagetotal', 'stageanswered',
+            'userid', 'currentsortorder', 'categoryid', 'stagecorrect', 'stagetotal', 'stageanswered',
             'timemodified']);
 
         // Each path stage a student has completed.

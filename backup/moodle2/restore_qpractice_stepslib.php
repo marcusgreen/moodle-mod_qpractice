@@ -143,7 +143,7 @@ class restore_qpractice_activity_structure_step extends restore_questions_activi
 
     /**
      * Restore a path stage. A stage whose category can't be found is left out; students
-     * on it fall back to the first stage.
+     * on it go to the next stage, or the last one. See after_execute().
      *
      * @param array $data
      * @return void
@@ -244,6 +244,8 @@ class restore_qpractice_activity_structure_step extends restore_questions_activi
             return;
         }
         $data->qpracticeid = $this->get_new_parentid('qpractice');
+        // Backups from before the category was recorded have only the position.
+        $data->categoryid = $this->map_question_category((int) ($data->categoryid ?? 0)) ?? 0;
         $data->timemodified = $this->apply_date_offset($data->timemodified);
         $DB->insert_record('qpractice_user_path_progress', $data);
     }
@@ -270,13 +272,17 @@ class restore_qpractice_activity_structure_step extends restore_questions_activi
     }
 
     /**
-     * Deal with files (check this works)
+     * Deal with files, and put students whose stage was left out on another one.
      *
      * @return void
      */
     protected function after_execute() {
+        global $CFG;
         parent::after_execute();
         // Add qpractice related files, no need to match by itemname (just internally handled context).
         $this->add_related_files('mod_qpractice', 'intro', null);
+
+        require_once($CFG->dirroot . '/mod/qpractice/lib.php');
+        qpractice_sync_path_progress($this->get_task()->get_activityid());
     }
 }

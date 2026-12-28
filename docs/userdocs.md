@@ -87,6 +87,10 @@ to show the structure, so they cannot be used for a stage.
 Use **Add stage** to add more stages, **↑ Move up** / **↓ Move down** to reorder them,
 and **Remove stage** to delete one.
 
+You can change the path after students have started. Students follow the category they are
+on, so if you move their stage they keep it and their score on it. If you remove their
+stage they go to the stage that takes its place, or the last one, and start it from zero.
+
 The **final stage** has no target or minimum, as there is nowhere further to go.
 Students keep practising that category for as long as they like.
 

@@ -23,6 +23,8 @@ of a dropdown with one choice.
 Fixed: the answer submitted with "View next question" was lost under deferred feedback.
 Fixed: finishing a session counted an unanswered last question as wrong, and counted the
 last question again if the finish was submitted twice.
+Fixed: reordering or removing category path stages moved students who had started the path
+to a different category. They now follow the category they were on.
 
 ### Moodle Question practice 1.4 October 2025
 

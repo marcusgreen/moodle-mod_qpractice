@@ -235,9 +235,55 @@ function upsert_category_path(stdClass $qpractice) {
 
     if ($recordstoinsert) {
         $DB->insert_records('qpractice_category_path', $recordstoinsert);
+        qpractice_sync_path_progress($qpractice->id);
     }
 }
 
+/**
+ * Keep students on their stage after the path's stages have been changed.
+ *
+ * A student's stage is found by its category, so they follow it if it has moved. If it has
+ * been removed they go to the stage now in its place, or the last one, and start that stage
+ * with no marks.
+ *
+ * @param int $qpracticeid
+ * @return void
+ */
+function qpractice_sync_path_progress(int $qpracticeid): void {
+    global $DB;
+
+    $stages = $DB->get_records('qpractice_category_path', ['qpracticeid' => $qpracticeid], 'sortorder ASC');
+    if (!$stages) {
+        return;
+    }
+    $bycategory = array_column($stages, null, 'categoryid');
+
+    foreach ($DB->get_records('qpractice_user_path_progress', ['qpracticeid' => $qpracticeid]) as $progress) {
+        $stage = $bycategory[$progress->categoryid] ?? null;
+        $samestage = $stage !== null;
+        if (!$stage) {
+            // The first stage at or after the student's position, or failing that the last.
+            foreach ($stages as $stage) {
+                if ($stage->sortorder >= $progress->currentsortorder) {
+                    break;
+                }
+            }
+            // With no category recorded, the position is all there is to say it is the same stage.
+            $samestage = !$progress->categoryid && $stage->sortorder == $progress->currentsortorder;
+        }
+        if ($stage->sortorder == $progress->currentsortorder && $stage->categoryid == $progress->categoryid) {
+            continue;
+        }
+        $progress->currentsortorder = $stage->sortorder;
+        $progress->categoryid = $stage->categoryid;
+        if (!$samestage) {
+            $progress->stagecorrect = 0;
+            $progress->stagetotal = 0;
+            $progress->stageanswered = 0;
+        }
+        $DB->update_record('qpractice_user_path_progress', $progress);
+    }
+}
 
 /**
  * Updates an instance of the qpractice in the database

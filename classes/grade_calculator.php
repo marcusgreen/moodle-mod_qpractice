@@ -180,8 +180,14 @@ class grade_calculator {
         }
         $finalsortorder = (int) end($stages);
 
-        // Only history for stages still on the path counts, in case the path was edited.
-        $params = ['qpracticeid' => $qpractice->id, 'qpracticeid2' => $qpractice->id];
+        // Only history for stages still on the path counts, in case the path was edited. Stages
+        // are matched by category, as their positions may have changed. The final stage is
+        // counted below, when the student is on it, so it is left out here.
+        $params = [
+            'qpracticeid' => $qpractice->id,
+            'qpracticeid2' => $qpractice->id,
+            'finalsortorder' => $finalsortorder,
+        ];
         $where = 'p.qpracticeid = :qpracticeid';
         if ($userid) {
             $where .= ' AND p.userid = :userid';
@@ -189,11 +195,11 @@ class grade_calculator {
         }
         $sql = "SELECT p.userid, p.currentsortorder, COALESCE(done.completed, 0) AS completed
                   FROM {qpractice_user_path_progress} p
-             LEFT JOIN (SELECT h.userid, COUNT(DISTINCT h.sortorder) AS completed
+             LEFT JOIN (SELECT h.userid, COUNT(DISTINCT h.categoryid) AS completed
                           FROM {qpractice_path_history} h
                           JOIN {qpractice_category_path} cp
-                               ON cp.qpracticeid = h.qpracticeid AND cp.sortorder = h.sortorder
-                         WHERE h.qpracticeid = :qpracticeid2
+                               ON cp.qpracticeid = h.qpracticeid AND cp.categoryid = h.categoryid
+                         WHERE h.qpracticeid = :qpracticeid2 AND cp.sortorder <> :finalsortorder
                       GROUP BY h.userid) done ON done.userid = p.userid
                  WHERE $where";
 

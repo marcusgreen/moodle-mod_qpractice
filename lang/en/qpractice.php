@@ -175,6 +175,7 @@ $string['privacy:metadata:qpractice_session_cats'] = 'The question categories ch
 $string['privacy:metadata:qpractice_session_cats:category'] = 'The ID of the question category.';
 $string['privacy:metadata:qpractice_session_cats:session'] = 'The ID of the practice session.';
 $string['privacy:metadata:qpractice_user_path_progress'] = 'Information about how far a student has progressed through a category path.';
+$string['privacy:metadata:qpractice_user_path_progress:categoryid'] = 'The question category of the stage the user has currently reached.';
 $string['privacy:metadata:qpractice_user_path_progress:currentsortorder'] = 'The position of the stage the user has currently reached.';
 $string['privacy:metadata:qpractice_user_path_progress:qpracticeid'] = 'The ID of the Question Practice activity.';
 $string['privacy:metadata:qpractice_user_path_progress:stageanswered'] = 'Questions answered so far on the current stage.';

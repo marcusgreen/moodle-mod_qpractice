@@ -510,6 +510,7 @@ function qpractice_get_or_create_path_progress(int $qpracticeid, int $userid): ?
         'qpracticeid' => $qpracticeid,
         'userid' => $userid,
         'currentsortorder' => $stages[0]->sortorder,
+        'categoryid' => $stages[0]->categoryid,
         'stagecorrect' => 0,
         'stagetotal' => 0,
         'stageanswered' => 0,
@@ -679,6 +680,7 @@ function qpractice_record_path_answer(int $qpracticeid, int $userid, float $obta
             'timecompleted' => $progress->timemodified,
         ]);
         $progress->currentsortorder = $nextstage->sortorder;
+        $progress->categoryid = $nextstage->categoryid;
         $progress->stagecorrect = 0;
         $progress->stagetotal = 0;
         $progress->stageanswered = 0;

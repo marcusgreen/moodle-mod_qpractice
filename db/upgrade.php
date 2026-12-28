@@ -248,5 +248,26 @@ function xmldb_qpractice_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026122600, 'qpractice');
     }
 
+    if ($oldversion < 2026122800) {
+        // Define field categoryid to be added to qpractice_user_path_progress.
+        $table = new xmldb_table('qpractice_user_path_progress');
+        $field = new xmldb_field('categoryid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'currentsortorder');
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Fill it in from the stage each student is on now.
+        $DB->execute("UPDATE {qpractice_user_path_progress}
+                         SET categoryid = COALESCE((
+                                 SELECT MIN(cp.categoryid)
+                                   FROM {qpractice_category_path} cp
+                                  WHERE cp.qpracticeid = {qpractice_user_path_progress}.qpracticeid
+                                        AND cp.sortorder = {qpractice_user_path_progress}.currentsortorder
+                             ), 0)");
+
+        upgrade_mod_savepoint(true, 2026122800, 'qpractice');
+    }
+
     return true;
 }
