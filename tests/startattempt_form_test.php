@@ -48,7 +48,7 @@ final class startattempt_form_test extends \advanced_testcase {
      */
     private function make_form(array $behaviours, array $submit): \mod_qpractice_startattempt_form {
         $category = (object) ['categoryid' => 5, 'name' => 'Cat'];
-        \mod_qpractice_startattempt_form::mock_submit($submit + ['categories' => [5 => 1], 'instanceid' => 1]);
+        \mod_qpractice_startattempt_form::mock_submit($submit + ['categories' => [5 => 1]]);
         return new \mod_qpractice_startattempt_form(null, [
             'categories' => [$category],
             'behaviours' => $behaviours,
@@ -83,5 +83,21 @@ final class startattempt_form_test extends \advanced_testcase {
         $this->assertMatchesRegularExpression('/<select[^>]*name="behaviour"/', $form->render());
 
         $this->assertSame('immediatefeedback', $form->get_data()->behaviour);
+    }
+
+    /**
+     * A submitted instance id is ignored, as are categories the activity does not offer.
+     */
+    public function test_submitted_instance_and_categories_cannot_be_altered(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $behaviours = ['deferredfeedback' => 'Deferred feedback'];
+        $form = $this->make_form($behaviours, ['instanceid' => 99, 'categories' => [5 => 1, 77 => 1]]);
+        $this->assertStringNotContainsString('name="instanceid"', $form->render());
+
+        $data = $form->get_data();
+        $this->assertEquals(1, $data->instanceid);
+        $this->assertSame([5], array_keys($data->categories));
     }
 }

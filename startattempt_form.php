@@ -85,22 +85,24 @@ class mod_qpractice_startattempt_form extends moodleform {
 
         $mform->addElement('hidden', 'id', 0);
         $mform->setType('id', PARAM_INT);
-        $mform->addElement('hidden', 'instanceid', $this->_customdata['instanceid']);
-        $mform->setType('instanceid', PARAM_INT);
     }
 
     /**
-     * Return the submitted data, adding the behaviour when there was only one to show.
+     * Return the submitted data, adding the activity's instance id, and the behaviour when
+     * there was only one to show.
      *
-     * The single behaviour is not submitted with the form, so it cannot be altered.
+     * Neither is submitted with the form, so they cannot be altered.
      *
      * @return stdClass|null
      */
     public function get_data() {
         $data = parent::get_data();
         $behaviours = $this->_customdata['behaviours'];
-        if ($data && count($behaviours) == 1) {
-            $data->behaviour = array_key_first($behaviours);
+        if ($data) {
+            $data->instanceid = $this->_customdata['instanceid'];
+            if (count($behaviours) == 1) {
+                $data->behaviour = array_key_first($behaviours);
+            }
         }
         return $data;
     }
