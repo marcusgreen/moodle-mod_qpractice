@@ -120,9 +120,9 @@ stage that uses that category.
 
 ![Stage 2 set to go to the Present tense category on reaching its target](images/path-goto-category.png)
 
-The category must belong to another stage in this path. To send students to a
-category that is not yet in the path, add a stage for it first. The form rejects a
-category that is not used by any stage, or the stage's own category.
+The list contains only the categories of the other stages in this path. To send students
+to a category that is not yet in the path, add a stage for it first. If you later change
+the stage a jump leads to, the form asks you to choose again when you save.
 
 ![Error shown when a stage is set to go to its own category](images/path-goto-error.png)
 

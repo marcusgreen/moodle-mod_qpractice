@@ -140,6 +140,7 @@ $string['pathstagecategorysearch'] = 'Search categories';
 $string['pathstagecolumn'] = 'Stage';
 $string['pathstagefinal'] = 'Final stage: students keep practising this category. There is no target, as there is no further stage to move on to.';
 $string['pathstagegotocategory'] = 'Stage {$a} category to go to';
+$string['pathstagegotocategorychoose'] = 'Choose a category from this path';
 $string['pathstagegotocategoryhelp'] = 'Category to go to';
 $string['pathstagegotocategoryhelp_help'] = 'The stage a student moves to on reaching this stage\'s target, chosen by its category. It must be the category of another stage in this path, earlier or later. The student\'s score starts again at zero on that stage, and that stage\'s own target and "when target reached" setting then apply.';
 $string['pathstagegotocategoryinvalid'] = 'Stage {$a}: choose the category of another stage in this path';

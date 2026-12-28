@@ -569,6 +569,8 @@ class mod_qpractice_mod_form extends moodleform_mod {
             }
         }
 
+        $gotooptions = $this->get_goto_category_options($categoryoptions, $existingstages);
+
         // These buttons reload the form rather than saving it. repeat_elements() only marks a
         // top-level remove button this way, and ours is in a group.
         $noskip = ['onclick' => 'skipClientValidation = true;', 'data-skip-validation' => 1, 'data-no-submit' => 1];
@@ -586,11 +588,7 @@ class mod_qpractice_mod_form extends moodleform_mod {
             $mform->createElement('text', 'pathstagetarget', '', ['size' => 3]),
             $mform->createElement('text', 'pathstageminquestions', '', ['size' => 3]),
             $mform->createElement('select', 'pathstageonachieve', '', $onachieveoptions),
-            $mform->createElement('autocomplete', 'pathstagegotocategory', '', $categoryoptions, [
-                'placeholder' => get_string('pathstagecategorysearch', 'qpractice'),
-                'noselectionstring' => get_string('pathstagecategorynone', 'qpractice'),
-                'valuehtmlcallback' => [self::class, 'category_option_html'],
-            ]),
+            $mform->createElement('select', 'pathstagegotocategory', '', $gotooptions),
             // All of a stage's buttons on one row. repeat_elements() finds the remove button
             // by name, so it still works inside the group.
             $mform->createElement('group', 'pathstageactions', '', [
@@ -722,6 +720,33 @@ class mod_qpractice_mod_form extends moodleform_mod {
                 $mform->hideIf("{$name}[$i]", 'pathmode', 'notchecked');
             }
         }
+    }
+
+    /**
+     * Return the options for "Category to go to": the categories used in the path.
+     *
+     * Includes the submitted stages, as a select drops a submitted value that is not one of
+     * its options, and any category already chosen, so validation can report one that is no
+     * longer in the path. The options follow the stages in mod_qpractice/qpractice.
+     *
+     * @param array $categoryoptions Every category a stage can use, [categoryid => label].
+     * @param array $existingstages The saved stages.
+     * @return array [categoryid => label], starting with an empty choice.
+     */
+    protected function get_goto_category_options(array $categoryoptions, array $existingstages): array {
+        $ids = array_merge(
+            array_column($existingstages, 'categoryid'),
+            optional_param_array('pathstagecategory', [], PARAM_INT),
+            array_column($existingstages, 'gotocategoryid'),
+            optional_param_array('pathstagegotocategory', [], PARAM_INT)
+        );
+        $options = ['' => get_string('pathstagegotocategorychoose', 'qpractice')];
+        foreach (array_filter($ids) as $id) {
+            if (isset($categoryoptions[$id])) {
+                $options[$id] = $categoryoptions[$id];
+            }
+        }
+        return $options;
     }
 
     /**

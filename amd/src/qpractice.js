@@ -229,7 +229,47 @@ const setupCategories = async() => {
     tools.hidden = false;
 };
 
+/**
+ * Keep each "Category to go to" list to the categories of the other stages in the path.
+ */
+const setupGotoCategories = () => {
+    const getStages = () => [...document.querySelectorAll('select[name^="pathstagecategory["]')];
+    const form = getStages()[0]?.closest('form');
+    if (!form) {
+        return;
+    }
+    const update = () => {
+        const stages = getStages();
+        form.querySelectorAll('select[name^="pathstagegotocategory["]').forEach(select => {
+            const ownName = select.name.replace('pathstagegotocategory', 'pathstagecategory');
+            const own = stages.find(stage => stage.name === ownName)?.value;
+            const chosen = select.value;
+            const options = new Map();
+            stages.forEach(stage => {
+                if (stage.value && stage.value !== own) {
+                    options.set(stage.value, stage.selectedOptions[0].text);
+                }
+            });
+            if (chosen && !options.has(chosen)) {
+                // Leave a choice that is no longer valid for the teacher to change; saving reports it.
+                options.set(chosen, select.selectedOptions[0].text);
+            }
+            // The first option is the empty choice.
+            select.length = 1;
+            options.forEach((text, value) => select.add(new Option(text, value)));
+            select.value = chosen;
+        });
+    };
+    form.addEventListener('change', e => {
+        if (e.target.name?.startsWith('pathstagecategory[')) {
+            update();
+        }
+    });
+    update();
+};
+
 export const init = () => {
+    setupGotoCategories();
     setupOtherBanks();
     setupCategories().catch(Notification.exception);
 };

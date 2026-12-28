@@ -95,3 +95,42 @@ Feature: Edit category path stages
     And I should see "Present cat"
     And I should see "Past cat"
     And I should not see "Stage 3"
+
+  @javascript
+  Scenario: A stage can only go to the category of another stage
+    Given the following "activities" exist:
+          | activity | name            | course | idnumber |
+          | qbank    | Question bank 1 | C1     | qbank1   |
+    And the following "question categories" exist:
+          | contextlevel    | reference | name        |
+          | Activity module | qbank1    | Present cat |
+          | Activity module | qbank1    | Past cat    |
+          | Activity module | qbank1    | Future cat  |
+    And the following "questions" exist:
+          | questioncategory | qtype     | name | questiontext |
+          | Present cat      | truefalse | TF1  | Is it true?  |
+          | Past cat         | truefalse | TF2  | Is it true?  |
+          | Future cat       | truefalse | TF3  | Is it true?  |
+    And I am on the "QPracticeTest" "qpractice activity editing" page logged in as "teacher1"
+    And I set the field "Enable category path" to "1"
+    And I press "Add stage"
+    And I set the field "Stage 1 category" to "Present cat"
+    And I set the field "Stage 1 target to advance (%)" to "50"
+    And I set the field "Stage 1 when target reached" to "Go to category"
+    And the "Stage 1 category to go to" select box should not contain "Past cat (1) — Question bank 1"
+    When I set the field "Stage 2 category" to "Past cat"
+    Then the "Stage 1 category to go to" select box should contain "Past cat (1) — Question bank 1"
+    And the "Stage 1 category to go to" select box should not contain "Present cat (1) — Question bank 1"
+    And the "Stage 1 category to go to" select box should not contain "Future cat (1) — Question bank 1"
+    When I set the field "Stage 1 category to go to" to "Past cat (1) — Question bank 1"
+    And I press "Add stage"
+    Then the field "Stage 1 category to go to" matches value "Past cat (1) — Question bank 1"
+    When I press "Remove stage 3"
+    # Changing the stage it leads to keeps the choice, but it can no longer be saved.
+    And I set the field "Stage 2 category" to "Future cat"
+    And I press "Save and display"
+    Then I should see "Stage 1: choose the category of another stage in this path"
+    When I set the field "Stage 1 category to go to" to "Future cat (1) — Question bank 1"
+    And I press "Save and display"
+    And I am on the "QPracticeTest" "qpractice activity editing" page
+    Then the field "Stage 1 category to go to" matches value "Future cat (1) — Question bank 1"

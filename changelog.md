@@ -4,6 +4,8 @@
   it, only what is inside it, or a whole question bank, and filter categories by name.
 - A category with others inside it shows the total number of questions, as well as its own, on
   the settings form. The question bank drop-down shows the total for each bank.
+- In a category path, "Category to go to" lists only the categories of the other stages. This
+  also makes the settings form much smaller on sites with many question categories.
 - Students choosing categories for a session can tick "Select all".
 - "Select all / none" is replaced by "Select all" and "Clear all". It used to swap ticked and
   unticked categories, including those in question banks that were not shown.
