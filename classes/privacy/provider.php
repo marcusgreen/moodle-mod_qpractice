@@ -52,7 +52,6 @@ class provider implements
         $items->add_database_table('qpractice_session', [
             'qpracticeid' => 'privacy:metadata:qpractice_session:qpracticeid',
             'userid' => 'privacy:metadata:qpractice_session:userid',
-            'categoryid' => 'privacy:metadata:qpractice_session:categoryid',
             'practicedate' => 'privacy:metadata:qpractice_session:practicedate',
             'totalnoofquestions' => 'privacy:metadata:qpractice_session:totalnoofquestions',
             'marksobtained' => 'privacy:metadata:qpractice_session:marksobtained',
@@ -60,13 +59,14 @@ class provider implements
             'questionsanswered' => 'privacy:metadata:qpractice_session:questionsanswered',
         ], 'privacy:metadata:qpractice_session');
 
-        // If there is a per-activity selection of categories per user, record it here.
-        if (self::table_exists('qpractice_session_categories')) {
-            $items->add_database_table('qpractice_session_categories', [
-                'sessionid' => 'privacy:metadata:qpractice_session_categories:sessionid',
-                'categoryid' => 'privacy:metadata:qpractice_session_categories:categoryid',
-            ], 'privacy:metadata:qpractice_session_categories');
-        }
+        // The question categories chosen for each session.
+        $items->add_database_table('qpractice_session_cats', [
+            'session' => 'privacy:metadata:qpractice_session_cats:session',
+            'category' => 'privacy:metadata:qpractice_session_cats:category',
+        ], 'privacy:metadata:qpractice_session_cats');
+
+        // The answers given in each session are stored by the question engine.
+        $items->add_subsystem_link('core_question', [], 'privacy:metadata:core_question');
 
         // Path mode: tracks which stage of the category path each student has reached.
         $items->add_database_table('qpractice_user_path_progress', [
@@ -145,7 +145,8 @@ class provider implements
      * @param approved_contextlist $contextlist
      */
     public static function export_user_data(approved_contextlist $contextlist) {
-        global $DB;
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/questionlib.php');
 
         if (empty($contextlist->get_contextids())) {
             return;
@@ -172,14 +173,35 @@ class provider implements
             if ($sessions) {
                 $data = [];
                 foreach ($sessions as $s) {
+                    $categories = $DB->get_fieldset_sql(
+                        "SELECT qc.name
+                           FROM {qpractice_session_cats} sc
+                           JOIN {question_categories} qc ON qc.id = sc.category
+                          WHERE sc.session = ?
+                       ORDER BY sc.id",
+                        [$s->id]
+                    );
                     $data[] = (object) [
-                        'categoryid' => $s->categoryid,
+                        'categories' => array_map(
+                            fn($name) => format_string($name, true, ['context' => $context]),
+                            $categories
+                        ),
                         'practicedate' => transform::datetime($s->practicedate),
                         'totalnoofquestions' => $s->totalnoofquestions,
                         'marksobtained' => $s->marksobtained,
                         'totalmarks' => $s->totalmarks,
                         'questionsanswered' => $s->questionsanswered,
                     ];
+
+                    // The questions in the session and the user's answers to them.
+                    \core_question\privacy\provider::export_question_usage(
+                        $userid,
+                        $context,
+                        ['sessions', $s->id],
+                        $s->questionusageid,
+                        new \question_display_options(),
+                        true
+                    );
                 }
 
                 writer::with_context($context)
@@ -227,7 +249,8 @@ class provider implements
      * @param approved_contextlist $contextlist
      */
     public static function delete_data_for_user(approved_contextlist $contextlist) {
-        global $DB;
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/qpractice/lib.php');
 
         if (empty($contextlist->get_contextids())) {
             return;
@@ -245,10 +268,7 @@ class provider implements
                 continue;
             }
 
-            $DB->delete_records('qpractice_session', [
-                'qpracticeid' => $cm->instance,
-                'userid' => $userid,
-            ]);
+            qpractice_delete_sessions('qpracticeid = ? AND userid = ?', [$cm->instance, $userid]);
             $DB->delete_records('qpractice_user_path_progress', [
                 'qpracticeid' => $cm->instance,
                 'userid' => $userid,
@@ -266,7 +286,8 @@ class provider implements
      * @param context $context
      */
     public static function delete_data_for_all_users_in_context(context $context) {
-        global $DB;
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/qpractice/lib.php');
 
         if (!$context instanceof context_module) {
             return;
@@ -277,7 +298,7 @@ class provider implements
             return;
         }
 
-        $DB->delete_records('qpractice_session', ['qpracticeid' => $cm->instance]);
+        qpractice_delete_sessions('qpracticeid = ?', [$cm->instance]);
         $DB->delete_records('qpractice_user_path_progress', ['qpracticeid' => $cm->instance]);
         $DB->delete_records('qpractice_path_history', ['qpracticeid' => $cm->instance]);
     }
@@ -288,7 +309,8 @@ class provider implements
      * @param approved_userlist $userlist
      */
     public static function delete_data_for_users(approved_userlist $userlist) {
-        global $DB;
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/qpractice/lib.php');
 
         $context = $userlist->get_context();
         if (!$context instanceof context_module) {
@@ -307,7 +329,7 @@ class provider implements
 
         [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
         $params = ['qpracticeid' => $cm->instance] + $inparams;
-        $DB->delete_records_select('qpractice_session', "qpracticeid = :qpracticeid AND userid $insql", $params);
+        qpractice_delete_sessions("qpracticeid = :qpracticeid AND userid $insql", $params);
         $DB->delete_records_select(
             'qpractice_user_path_progress',
             "qpracticeid = :qpracticeid AND userid $insql",
@@ -349,21 +371,5 @@ class provider implements
                   FROM {qpractice_user_path_progress} p
                  WHERE p.qpracticeid = :qpracticeid";
         $userlist->add_from_sql('userid', $pathsql, $params);
-    }
-
-    /**
-     * Utility to check if a DB table exists without fatal errors.
-     *
-     * @param string $tablename
-     * @return bool
-     */
-    private static function table_exists(string $tablename): bool {
-        global $DB;
-        try {
-            $DB->get_manager()->table_exists(new \xmldb_table($tablename));
-            return true;
-        } catch (\Throwable $e) {
-            return false;
-        }
     }
 }

@@ -211,18 +211,15 @@ function qpractice_session_create(stdClass $fromform, \context $context): int {
 function qpractice_delete_attempt(int $sessionid) {
     global $DB;
 
-    if (is_numeric($sessionid)) {
-        if (!$session = $DB->get_record('qpractice_session', ['id' => $sessionid])) {
-            return;
-        }
-    }
+    require_once(__DIR__ . '/lib.php');
 
-    question_engine::delete_questions_usage_by_activity($session->questionusageid);
-    $DB->delete_records('qpractice_session', ['id' => $session->id]);
+    if (!$session = $DB->get_record('qpractice_session', ['id' => $sessionid])) {
+        return;
+    }
+    qpractice_delete_sessions('id = ?', [$session->id]);
 
     $qpractice = $DB->get_record('qpractice', ['id' => $session->qpracticeid]);
     if ($qpractice) {
-        require_once(__DIR__ . '/lib.php');
         qpractice_update_grades($qpractice, (int) $session->userid);
     }
 }

@@ -326,13 +326,8 @@ function qpractice_delete_instance($id) {
         return false;
     }
 
-    // Delete associated sessions.
-    $sessionids = $DB->get_records('qpractice_session', ['qpracticeid' => $qpractice->id], '', 'id');
-    foreach ($sessionids as $sessionid) {
-        // Delete associated session categories.
-        $DB->delete_records('qpractice_session_cats', ['session' => $sessionid->id]);
-    }
-    $DB->delete_records('qpractice_session', ['qpracticeid' => $qpractice->id]);
+    // Delete associated sessions, with the students' answers.
+    qpractice_delete_sessions('qpracticeid = ?', [$qpractice->id]);
 
     // Delete associated categories.
     $DB->delete_records('qpractice_categories', ['qpracticeid' => $qpractice->id]);
@@ -348,6 +343,29 @@ function qpractice_delete_instance($id) {
     $DB->delete_records('qpractice', ['id' => $qpractice->id]);
 
     return true;
+}
+
+/**
+ * Delete sessions, with their chosen categories and the students' answers to their questions.
+ *
+ * Grades and category path progress are not changed.
+ *
+ * @param string $select SQL condition on the qpractice_session table.
+ * @param array $params Parameters for $select.
+ * @return void
+ */
+function qpractice_delete_sessions(string $select, array $params): void {
+    global $CFG, $DB;
+    require_once($CFG->libdir . '/questionlib.php');
+
+    $sessions = $DB->get_records_select_menu('qpractice_session', $select, $params, '', 'id, questionusageid');
+    // In batches, to keep within the database's limit on query parameters.
+    foreach (array_chunk($sessions, 1000, true) as $batch) {
+        $sessionids = array_keys($batch);
+        question_engine::delete_questions_usage_by_activities(new qubaid_list(array_values($batch)));
+        $DB->delete_records_list('qpractice_session_cats', 'session', $sessionids);
+        $DB->delete_records_list('qpractice_session', 'id', $sessionids);
+    }
 }
 
 /**
