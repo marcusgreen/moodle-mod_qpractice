@@ -119,6 +119,7 @@ $string['pathstagecategory'] = 'Stage {$a} category';
 $string['pathstagecategoryempty'] = 'This category has no questions of its own. Choose one of the categories inside it.';
 $string['pathstagecategorynone'] = 'No category selected';
 $string['pathstagecategoryoption'] = '{$a->name} ({$a->count}) — {$a->path}';
+$string['pathstagecategoryrequired'] = 'Choose a category for this stage, or remove the stage.';
 $string['pathstagecategorysearch'] = 'Search categories';
 $string['pathstagecolumn'] = 'Stage';
 $string['pathstagefinal'] = 'Final stage: students keep practising this category. There is no target, as there is no further stage to move on to.';

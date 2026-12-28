@@ -420,9 +420,9 @@ class mod_qpractice_mod_form extends moodleform_mod {
      *
      * Returns plain labels ("Past (28) — QPBank › Grammar › Tenses"), used without
      * JavaScript and by screen readers, plus matching HTML that the autocomplete shows
-     * instead: indented by depth with a tree guide in the list, and name then muted path
-     * once selected. The path stays in the HTML (visually hidden in the list) so a search
-     * for a parent's name also finds everything under it.
+     * instead: tree guide lines in the list, the path under the name while searching, and
+     * name then muted path once selected. The path stays in the HTML (visually hidden when
+     * browsing) so a search for a parent's name also finds everything under it.
      *
      * Empty categories are left out unless they have children, where they are kept (muted)
      * to show the tree's shape; validation stops them being chosen.
@@ -433,33 +433,77 @@ class mod_qpractice_mod_form extends moodleform_mod {
     protected function flatten_categories_for_select(array $banks): array {
         $labels = [];
         $html = [];
-        $walk = function (array $items, array $path) use (&$labels, &$html, &$walk) {
-            foreach ($items as $c) {
-                $haschildren = !empty($c->children);
-                if ($c->questioncount > 0 || $haschildren) {
-                    $a = (object) [
-                        'name' => format_string($c->name),
-                        'count' => $c->questioncount,
-                        'path' => implode(' › ', array_map('format_string', $path)),
-                    ];
-                    $depth = count($path) - 1;
-                    $labels[$c->id] = get_string('pathstagecategoryoption', 'qpractice', $a);
-                    $html[$c->id] = html_writer::span(
-                        ($depth > 0 ? html_writer::span('└', 'qp-catopt-guide', ['aria-hidden' => 'true']) : '')
-                            . html_writer::span($a->name, 'qp-catopt-name')
+        $emptytitle = get_string('pathstagecategoryempty', 'qpractice');
+        // Each entry in $lastflags says whether an ancestor was the last of its siblings,
+        // which decides if a vertical guide line continues past it.
+        $walk = function (
+            array $items,
+            array $path,
+            array $lastflags,
+            bool $bankstart
+        ) use (
+            &$labels,
+            &$html,
+            &$walk,
+            $emptytitle
+        ) {
+            $items = array_values(array_filter($items, fn($c) => $c->questioncount > 0 || !empty($c->children)));
+            foreach ($items as $i => $c) {
+                $islast = $i === count($items) - 1;
+                $a = (object) [
+                    'name' => format_string($c->name),
+                    'count' => $c->questioncount,
+                    'path' => implode(' › ', array_map('format_string', $path)),
+                ];
+                $depth = count($path) - 1;
+                $guide = '';
+                if ($depth > 0) {
+                    $col = 0;
+                    foreach ($lastflags as $ancestorlast) {
+                        $guide .= html_writer::span(
+                            '',
+                            'qp-catopt-g' . ($ancestorlast ? '' : ' qp-catopt-g-pipe'),
+                            ['style' => '--qp-col: ' . $col++]
+                        );
+                    }
+                    $guide .= html_writer::span(
+                        '',
+                        'qp-catopt-g ' . ($islast ? 'qp-catopt-g-end' : 'qp-catopt-g-tee'),
+                        ['style' => '--qp-col: ' . $col]
+                    );
+                    $guide = html_writer::span($guide, 'qp-catopt-guide', ['aria-hidden' => 'true']);
+                }
+                $classes = ['qp-catopt'];
+                if ($depth === 0) {
+                    $classes[] = 'qp-catopt-top';
+                    if ($bankstart && $i === 0) {
+                        $classes[] = 'qp-catopt-bankstart';
+                    }
+                }
+                $attributes = [];
+                if ($c->questioncount == 0) {
+                    $classes[] = 'qp-catopt-empty';
+                    $attributes['title'] = $emptytitle;
+                }
+                $labels[$c->id] = get_string('pathstagecategoryoption', 'qpractice', $a);
+                $html[$c->id] = html_writer::span(
+                    $guide . html_writer::span(
+                        html_writer::span($a->name, 'qp-catopt-name')
                             . ' ' . html_writer::span('(' . $a->count . ')', 'qp-catopt-count')
                             . ' ' . html_writer::span($a->path, 'qp-catopt-path'),
-                        'qp-catopt' . ($depth === 0 ? ' qp-catopt-top' : '') . ($c->questioncount > 0 ? '' : ' qp-catopt-empty'),
-                        ['style' => '--qp-catdepth: ' . $depth]
-                    );
-                }
-                if ($haschildren) {
-                    $walk($c->children, array_merge($path, [$c->name]));
+                        'qp-catopt-text'
+                    ),
+                    implode(' ', $classes),
+                    $attributes
+                );
+                if (!empty($c->children)) {
+                    $childflags = $depth > 0 ? array_merge($lastflags, [$islast]) : [];
+                    $walk($c->children, array_merge($path, [$c->name]), $childflags, false);
                 }
             }
         };
         foreach ($banks as $bank) {
-            $walk($bank->items, [$bank->name]);
+            $walk($bank->items, [$bank->name], [], true);
         }
         return [$labels, $html];
     }
@@ -476,7 +520,8 @@ class mod_qpractice_mod_form extends moodleform_mod {
         global $DB;
 
         [$categorylabels, self::$categoryoptionhtml] = $this->flatten_categories_for_select($banks);
-        $categoryoptions = $categorylabels;
+        // The empty option leaves a new stage with nothing chosen, instead of the first category.
+        $categoryoptions = ['' => ''] + $categorylabels;
         $onachieveoptions = [
             'nextstage' => get_string('onachieve_nextstage', 'qpractice'),
             'gotocategory' => get_string('onachieve_gotocategory', 'qpractice'),
@@ -843,6 +888,15 @@ class mod_qpractice_mod_form extends moodleform_mod {
         $errors = parent::validation($data, $files);
 
         if (!empty($data['pathmode'])) {
+            // The browser submits nothing for a stage with no category, so add those stages back.
+            for ($i = 0; $i < (int) ($data['pathstagerepeats'] ?? 0); $i++) {
+                if ($this->_form->elementExists("pathstagecategory[$i]")) {
+                    $data['pathstagecategory'][$i] ??= 0;
+                }
+            }
+            if (!empty($data['pathstagecategory'])) {
+                ksort($data['pathstagecategory']);
+            }
             $errors += $this->validate_path_stages($data);
         } else {
             // Only inspect the category checkboxes, not the whole submission.
@@ -915,6 +969,7 @@ class mod_qpractice_mod_form extends moodleform_mod {
         $lastfilled = -1;
         foreach ($categories as $i => $categoryid) {
             if ((int) $categoryid <= 0) {
+                $errors["pathstagecategory[$i]"] = get_string('pathstagecategoryrequired', 'qpractice');
                 continue;
             }
             $lastfilled = $i;

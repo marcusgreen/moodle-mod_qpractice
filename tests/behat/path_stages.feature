@@ -64,3 +64,34 @@ Feature: Edit category path stages
     And I press "Move stage 1 down"
     Then the field "Stage 1 target to advance (%)" matches value "30"
     And the field "Stage 2 target to advance (%)" matches value "20"
+
+  @javascript
+  Scenario: A new stage has no category until one is chosen
+    Given the following "activities" exist:
+          | activity | name            | course | idnumber |
+          | qbank    | Question bank 1 | C1     | qbank1   |
+    And the following "question categories" exist:
+          | contextlevel    | reference | name        |
+          | Activity module | qbank1    | Present cat |
+          | Activity module | qbank1    | Past cat    |
+    And the following "questions" exist:
+          | questioncategory | qtype     | name | questiontext |
+          | Present cat      | truefalse | TF1  | Is it true?  |
+          | Past cat         | truefalse | TF2  | Is it true?  |
+    And I am on the "QPracticeTest" "qpractice activity editing" page logged in as "teacher1"
+    When I set the field "Enable category path" to "1"
+    Then I should see "No category selected"
+    And I press "Save and display"
+    And I should see "At least one stage is required for a category path"
+    When I set the field "Stage 1 category" to "Present cat"
+    And I press "Add stage"
+    And I set the field "Stage 1 target to advance (%)" to "50"
+    And I press "Save and display"
+    Then I should see "Choose a category for this stage, or remove the stage."
+    When I set the field "Stage 2 category" to "Past cat"
+    And I press "Save and display"
+    Then I should not see "Choose a category for this stage, or remove the stage."
+    And I am on the "QPracticeTest" "qpractice activity editing" page
+    And I should see "Present cat"
+    And I should see "Past cat"
+    And I should not see "Stage 3"

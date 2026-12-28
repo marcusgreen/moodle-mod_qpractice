@@ -77,6 +77,13 @@ For each stage set:
 | **When target reached** | **Move to next stage**, **Go to category**, or **Stay on this stage** (the stage never advances, so no target is needed). |
 | **Category to go to** | Shown when **Go to category** is chosen. The category of another stage in the path, earlier or later. See [Sending students to another stage](#sending-students-to-another-stage). |
 
+Click the arrow beside **Search categories** to browse the list. Categories are grouped by
+question bank, and sub-categories are indented under their parent. The number after each name
+is how many questions it has. Categories in grey have no questions of their own and are there
+to show the structure, so they cannot be used for a stage.
+
+![Stage 1 category list, with Present tense, Past tense and Future tense indented under Tenses, which is indented under Grammar](images/path-category-picker.png)
+
 Use **Add stage** to add more stages, **↑ Move up** / **↓ Move down** to reorder them,
 and **Remove stage** to delete one.
 
@@ -90,7 +97,7 @@ list. To send them somewhere else, set **When target reached** to **Go to catego
 and choose a **Category to go to**. On reaching the target, the student moves to the
 stage that uses that category.
 
-![Stage 2 set to go to the Present Tense category on reaching its target](images/path-goto-category.png)
+![Stage 2 set to go to the Present tense category on reaching its target](images/path-goto-category.png)
 
 The category must belong to another stage in this path. To send students to a
 category that is not yet in the path, add a stage for it first. The form rejects a
