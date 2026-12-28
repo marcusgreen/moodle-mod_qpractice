@@ -43,6 +43,7 @@ class mod_qpractice_startattempt_form extends moodleform {
      * @return void
      */
     public function definition() {
+        global $PAGE;
 
         $mform = $this->_form;
         // Adding the "general" fieldset, where all the common settings are showed.
@@ -63,8 +64,24 @@ class mod_qpractice_startattempt_form extends moodleform {
 
             $mform->addGroup($categoryelement, 'categories');
         } else {
+            // Kept out of the categories group, so it is not submitted as a category.
+            $PAGE->requires->js_call_amd('core/checkbox-toggleall', 'init');
+            $selectall = get_string('categoryselectall', 'qpractice');
+            $mform->addGroup([
+                $mform->createElement('checkbox', 'all', $selectall, null, [
+                    'data-action' => 'toggle',
+                    'data-toggle' => 'toggler',
+                    'data-togglegroup' => 'qpractice-categories',
+                    'data-toggle-selectall' => $selectall,
+                    'data-toggle-deselectall' => $selectall,
+                ]),
+            ], 'selectall', '');
             foreach ($categories as $category) {
-                $cbx[] = $mform->createElement('checkbox', $category->categoryid, $category->name);
+                $cbx[] = $mform->createElement('checkbox', $category->categoryid, $category->name, null, [
+                    'data-action' => 'toggle',
+                    'data-toggle' => 'target',
+                    'data-togglegroup' => 'qpractice-categories',
+                ]);
             }
             $mform->addGroup($cbx, 'categories', get_string('category'));
         }

@@ -1,0 +1,39 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_qpractice/category_tools
+
+    Filter, select all and clear all, shown above the category checkboxes on the settings
+    form. Hidden until mod_qpractice/qpractice reveals it, as it needs JavaScript.
+
+    Context variables required for this template:
+    * none
+
+    Example context (json):
+    {
+    }
+}}
+<div class="qp-category-tools ignoredirty" data-region="qp-category-tools" hidden>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <input type="search" class="form-control w-auto" autocomplete="off" data-action="qp-filter"
+            placeholder="{{#str}}categoryfilter, mod_qpractice{{/str}}"
+            aria-label="{{#str}}categoryfilter, mod_qpractice{{/str}}">
+        <button type="button" class="btn btn-outline-secondary" data-action="qp-select-all">{{#str}}categoryselectall, mod_qpractice{{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary" data-action="qp-clear-all">{{#str}}categoryclearall, mod_qpractice{{/str}}</button>
+    </div>
+    <div class="small text-muted mt-1" role="status" data-region="qp-category-total"></div>
+</div>

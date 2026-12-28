@@ -225,7 +225,7 @@ function qpractice_delete_attempt(int $sessionid) {
 }
 
 /**
- * Get questionid's from category and any subcategories.
+ * Get the ids of the questions in the given categories, not including their subcategories.
  *
  * @param array $categories
  * @return array

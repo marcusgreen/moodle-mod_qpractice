@@ -101,6 +101,7 @@ class mod_qpractice_mod_form extends moodleform_mod {
         $banks = array_values($banks);
         if (count($banks) <= 1) {
             // Only one bank available: show its categories directly, no dropdown needed.
+            $this->add_category_tools($mform);
             foreach ($banks as $bank) {
                 $this->add_categories($mform, $bank->items);
             }
@@ -113,7 +114,9 @@ class mod_qpractice_mod_form extends moodleform_mod {
             $found = false;
             $options = [];
             foreach ($banks as $i => $bank) {
-                $options[$i] = $bank->name;
+                // The count covers every category in the bank, at any depth.
+                $total = array_sum(array_map([self::class, 'count_all_questions'], $bank->items));
+                $options[$i] = $bank->name . ' (' . $total . ')';
                 if (!$found && $this->bank_has_selected($bank->items, $selectedids)) {
                     $preselect = $i;
                     $found = true;
@@ -122,6 +125,7 @@ class mod_qpractice_mod_form extends moodleform_mod {
 
             $mform->addElement('select', 'otherbankselect', get_string('questionbank', 'qpractice'), $options);
             $mform->setDefault('otherbankselect', $preselect);
+            $this->add_category_tools($mform);
 
             foreach ($banks as $i => $bank) {
                 $divattrs = ['id' => 'qp-otherbank-' . $i, 'class' => 'qp-otherbank'];
@@ -133,13 +137,6 @@ class mod_qpractice_mod_form extends moodleform_mod {
                 $mform->addElement('html', html_writer::end_tag('div'));
             }
         }
-
-        $mform->addElement(
-            'button',
-            'select_all_none',
-            get_string('selectallnone', 'qpractice'),
-            ['class' => 'qpbtn']
-        );
 
         // Free-choice category checkboxes (and the bank picker) are only relevant when
         // path mode is off; hide them (they remain submitted/harmless if left checked
@@ -417,6 +414,33 @@ class mod_qpractice_mod_form extends moodleform_mod {
     }
 
     /**
+     * Count the questions in a category and all the categories inside it.
+     *
+     * @param stdClass $category A category from the tree, with its children.
+     * @return int
+     */
+    protected static function count_all_questions(stdClass $category): int {
+        return $category->questioncount + array_sum(array_map([self::class, 'count_all_questions'], $category->children ?? []));
+    }
+
+    /**
+     * Describe how many questions a category has. When it has others inside it, that is its
+     * own questions, then the total including those inside.
+     *
+     * @param stdClass $category A category from the tree, with its children.
+     * @return string
+     */
+    protected static function category_count_text(stdClass $category): string {
+        if (empty($category->children)) {
+            return (string) $category->questioncount;
+        }
+        return get_string('categorycounttotal', 'qpractice', (object) [
+            'count' => $category->questioncount,
+            'total' => self::count_all_questions($category),
+        ]);
+    }
+
+    /**
      * Flatten the bank tree into options for the stage category autocomplete.
      *
      * Returns plain labels ("Past (28) — QPBank › Grammar › Tenses"), used without
@@ -453,7 +477,7 @@ class mod_qpractice_mod_form extends moodleform_mod {
                 $islast = $i === count($items) - 1;
                 $a = (object) [
                     'name' => format_string($c->name),
-                    'count' => $c->questioncount,
+                    'count' => self::category_count_text($c),
                     'path' => implode(' › ', array_map('format_string', $path)),
                 ];
                 $depth = count($path) - 1;
@@ -545,6 +569,8 @@ class mod_qpractice_mod_form extends moodleform_mod {
             }
         }
 
+        $gotooptions = $this->get_goto_category_options($categoryoptions, $existingstages);
+
         // These buttons reload the form rather than saving it. repeat_elements() only marks a
         // top-level remove button this way, and ours is in a group.
         $noskip = ['onclick' => 'skipClientValidation = true;', 'data-skip-validation' => 1, 'data-no-submit' => 1];
@@ -562,11 +588,7 @@ class mod_qpractice_mod_form extends moodleform_mod {
             $mform->createElement('text', 'pathstagetarget', '', ['size' => 3]),
             $mform->createElement('text', 'pathstageminquestions', '', ['size' => 3]),
             $mform->createElement('select', 'pathstageonachieve', '', $onachieveoptions),
-            $mform->createElement('autocomplete', 'pathstagegotocategory', '', $categoryoptions, [
-                'placeholder' => get_string('pathstagecategorysearch', 'qpractice'),
-                'noselectionstring' => get_string('pathstagecategorynone', 'qpractice'),
-                'valuehtmlcallback' => [self::class, 'category_option_html'],
-            ]),
+            $mform->createElement('select', 'pathstagegotocategory', '', $gotooptions),
             // All of a stage's buttons on one row. repeat_elements() finds the remove button
             // by name, so it still works inside the group.
             $mform->createElement('group', 'pathstageactions', '', [
@@ -701,6 +723,33 @@ class mod_qpractice_mod_form extends moodleform_mod {
     }
 
     /**
+     * Return the options for "Category to go to": the categories used in the path.
+     *
+     * Includes the submitted stages, as a select drops a submitted value that is not one of
+     * its options, and any category already chosen, so validation can report one that is no
+     * longer in the path. The options follow the stages in mod_qpractice/qpractice.
+     *
+     * @param array $categoryoptions Every category a stage can use, [categoryid => label].
+     * @param array $existingstages The saved stages.
+     * @return array [categoryid => label], starting with an empty choice.
+     */
+    protected function get_goto_category_options(array $categoryoptions, array $existingstages): array {
+        $ids = array_merge(
+            array_column($existingstages, 'categoryid'),
+            optional_param_array('pathstagecategory', [], PARAM_INT),
+            array_column($existingstages, 'gotocategoryid'),
+            optional_param_array('pathstagegotocategory', [], PARAM_INT)
+        );
+        $options = ['' => get_string('pathstagegotocategorychoose', 'qpractice')];
+        foreach (array_filter($ids) as $id) {
+            if (isset($categoryoptions[$id])) {
+                $options[$id] = $categoryoptions[$id];
+            }
+        }
+        return $options;
+    }
+
+    /**
      * Apply a "Move up" / "Move down" click once the submitted values are loaded.
      *
      * @return void
@@ -766,14 +815,29 @@ class mod_qpractice_mod_form extends moodleform_mod {
     }
 
     /**
+     * Add the filter, select all and clear all tools that sit above the category checkboxes.
+     *
+     * @param MoodleQuickForm $mform The Moodle form object.
+     * @return void
+     */
+    protected function add_category_tools(MoodleQuickForm $mform): void {
+        global $OUTPUT;
+        $mform->addElement('static', 'select_all_none', '', $OUTPUT->render_from_template('mod_qpractice/category_tools', []));
+    }
+
+    /**
      * Recursively adds category checkboxes to the form.
+     *
+     * Each checkbox says which category it is inside, for the selection tools in
+     * mod_qpractice/qpractice.
      *
      * @param MoodleQuickForm $mform The Moodle form object to which the checkboxes will be added.
      * @param array $categories An array of category objects, each containing properties like id, name, questioncount, and children.
      * @param int $depth The current depth of the category in the tree. Defaults to 0.
+     * @param int $parentid The id of the category these are inside, 0 at the top of the tree.
      * @return void This method modifies the $mform object by adding checkboxes.
      */
-    public function add_categories($mform, $categories, $depth = 0) {
+    public function add_categories($mform, $categories, $depth = 0, int $parentid = 0) {
         foreach ($categories as $c) {
             // Skip categories with no children and no questions.
             if (!isset($c->children) && $c->questioncount == 0) {
@@ -798,14 +862,19 @@ class mod_qpractice_mod_form extends moodleform_mod {
             }
             $label = html_writer::span(
                 html_writer::span($c->name, '', $nameattrs)
-                    . html_writer::span('(' . $c->questioncount . ')', 'question_count'),
+                    . ' ' . html_writer::span('(' . self::category_count_text($c) . ')', 'question_count'),
                 '',
                 $labelattrs
             );
-            $mform->addElement('advcheckbox', "categories[$c->id]", null, $label);
+            $mform->addElement('advcheckbox', "categories[$c->id]", null, $label, [
+                'data-qp-category' => $c->id,
+                'data-qp-parent' => $parentid,
+                'data-qp-count' => $c->questioncount,
+                'data-qp-name' => html_entity_decode(strip_tags(format_string($c->name)), ENT_QUOTES),
+            ]);
             if (isset($c->children)) {
                 $depth++;
-                $this->add_categories($mform, $c->children, $depth);
+                $this->add_categories($mform, $c->children, $depth, $c->id);
                 $depth--;
             }
         }
@@ -906,7 +975,7 @@ class mod_qpractice_mod_form extends moodleform_mod {
             });
 
             if (!$selected) {
-                // Anchor the error to the always-present button that sits under the list.
+                // Anchor the error to the always-present tools that sit above the list.
                 $errors['select_all_none'] = get_string('nocategoriesselected', 'qpractice');
             }
         }
