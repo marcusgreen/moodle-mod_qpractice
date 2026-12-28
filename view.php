@@ -27,6 +27,7 @@ require_once('../../config.php');
 global $CFG, $USER;
 require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
 require_once(dirname(__FILE__) . '/lib.php');
+require_once(dirname(__FILE__) . '/locallib.php');
 require_once("$CFG->libdir/formslib.php");
 
 $id = optional_param('id', 0, PARAM_INT); // Course_module ID.
@@ -77,6 +78,11 @@ $sessions = $DB->get_records('qpractice_session', [
 ], 'id desc', '*', '0', '1');
 $latestsession = $sessions ? reset($sessions) : null;
 $inprogress = $latestsession && $latestsession->status == 'inprogress';
+
+// Finishing a session from summary.php redirects here; throw any confetti queued for it.
+if ($latestsession) {
+    qpractice_throw_queued_stage_confetti($latestsession->id);
+}
 
 $actions = [];
 

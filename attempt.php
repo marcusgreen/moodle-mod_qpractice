@@ -44,6 +44,15 @@ require_capability('mod/qpractice:attempt', $context);
 if ($session->userid != $USER->id) {
     throw new moodle_exception('nopermission', 'qpractice');
 }
+
+$actionurl = new moodle_url('/mod/qpractice/attempt.php', ['id' => $sessionid]);
+$stopurl = new moodle_url('/mod/qpractice/summary.php', ['id' => $sessionid]);
+
+// A finished session takes no more answers: its questions have already been counted.
+if ($session->status !== 'inprogress') {
+    redirect($stopurl);
+}
+
 $params = [
     'objectid' => $cm->id,
     'context' => $context,
@@ -53,54 +62,17 @@ $event->trigger();
 
 $quba = question_engine::load_questions_usage_by_activity($session->questionusageid);
 
-$actionurl = new moodle_url('/mod/qpractice/attempt.php', ['id' => $sessionid]);
-$stopurl = new moodle_url('/mod/qpractice/summary.php', ['id' => $sessionid]);
-
 if (data_submitted()) {
+    require_sesskey();
     if (optional_param('next', null, PARAM_BOOL)) {
         // There is submitted data. Process it.
-        $transaction = $DB->start_delegated_transaction();
-        $slots = $quba->get_slots();
-        $slot = end($slots);
-        // Save the response submitted with the click first, or deferred feedback loses it.
-        $quba->process_all_actions();
-        $quba->finish_question($slot);
-        $fraction = $quba->get_question_fraction($slot);
-        $maxmarks = $quba->get_question_max_mark($slot);
-        $obtainedmarks = $fraction * $maxmarks;
-        $updatesql = "UPDATE {qpractice_session}
-                          SET marksobtained = marksobtained + ?, totalmarks = totalmarks + ?,
-                              questionsanswered = questionsanswered + 1
-                        WHERE id=?";
-        $DB->execute($updatesql, [$obtainedmarks, $maxmarks, $sessionid]);
-
-        if ($fraction > 0) {
-            $updatesql1 = "UPDATE {qpractice_session}
-                          SET totalnoofquestionsright = totalnoofquestionsright + '1'
-                        WHERE id=?";
-            $DB->execute($updatesql1, [$sessionid]);
-        }
-
-        $qpractice = $DB->get_record('qpractice', ['id' => $session->qpracticeid]);
-        if (!empty($qpractice->pathmode)) {
-            $advanced = qpractice_record_path_answer($qpractice->id, $session->userid, $obtainedmarks, $maxmarks);
-            if ($advanced) {
-                $status = qpractice_get_path_status($qpractice->id, $session->userid);
-                $a = (object) [
-                    'stage' => $status->stageno,
-                    'total' => $status->totalstages,
-                    'category' => format_string($status->categoryname),
-                ];
-                \core\notification::add(get_string('pathtargetunlocked', 'qpractice', $a), \core\notification::SUCCESS);
-                qpractice_queue_stage_confetti($sessionid, $qpractice);
-            }
-        }
-
-        $slot = get_next_question($sessionid, $quba);
-        $question = $quba->get_question($slot);
-        $transaction->allow_commit();
-        // After the commit, so a gradebook failure cannot undo the answer.
+        $qpractice = $DB->get_record('qpractice', ['id' => $session->qpracticeid], '*', MUST_EXIST);
+        $slot = qpractice_answer_and_continue($session, $qpractice, $quba);
+        // After the answer is committed, so a gradebook failure cannot undo it.
         qpractice_update_grades($qpractice, (int) $session->userid);
+        if ($slot === null) {
+            redirect($stopurl, get_string('nomorequestions', 'qpractice'));
+        }
         redirect($actionurl);
     } else if (optional_param('finish', null, PARAM_BOOL)) {
         question_engine::save_questions_usage_by_activity($quba);
@@ -125,10 +97,9 @@ if (data_submitted()) {
     $slot = end($slots);
     if (!$slot) {
         $slot = get_next_question($sessionid, $quba);
-        $question = $quba->get_question($slot);
-    } else {
-        // The current question is still in progress. Continue with it.
-        $question = $quba->get_question($slot);
+        if ($slot === null) {
+            redirect($stopurl, get_string('nomorequestions', 'qpractice'));
+        }
     }
 }
 

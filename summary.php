@@ -74,19 +74,7 @@ if ($isowner && data_submitted()) {
         // slot is still uncounted. Count it only if it was graded: an unanswered question adds nothing.
         $fraction = $slot ? $quba->get_question_fraction($slot) : null;
         if ($fraction !== null) {
-            $maxmarks = $quba->get_question_max_mark($slot);
-            $obtainedmarks = $fraction * $maxmarks;
-            $updatesql = "UPDATE {qpractice_session}
-                          SET marksobtained = marksobtained + ?, totalmarks = totalmarks + ?,
-                              questionsanswered = questionsanswered + 1
-                        WHERE id=?";
-            $DB->execute($updatesql, [$obtainedmarks, $maxmarks, $sessionid]);
-            if ($fraction > 0) {
-                $updatesql1 = "UPDATE {qpractice_session}
-                          SET totalnoofquestionsright = totalnoofquestionsright + '1'
-                        WHERE id=?";
-                $DB->execute($updatesql1, [$sessionid]);
-            }
+            qpractice_count_answer($session, $qpractice, $fraction, $quba->get_question_max_mark($slot));
             qpractice_update_grades($qpractice, (int) $session->userid);
         }
         redirect($stopurl);

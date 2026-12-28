@@ -349,13 +349,94 @@ function get_options_behaviour(stdClass $cm): array {
     return $showbehaviour;
 }
 /**
- * Get slot for next question
+ * Add one answered question to a session's totals and, in path mode, to the student's
+ * progress on their current stage. If that moves them on, tell them and queue confetti.
+ *
+ * @param stdClass $session The qpractice_session record.
+ * @param stdClass $qpractice The instance.
+ * @param float $fraction Fraction of the marks obtained.
+ * @param float $maxmarks Marks available for the question.
+ * @return void
+ */
+function qpractice_count_answer(stdClass $session, stdClass $qpractice, float $fraction, float $maxmarks): void {
+    global $DB;
+
+    $obtainedmarks = $fraction * $maxmarks;
+    $sql = "UPDATE {qpractice_session}
+               SET marksobtained = marksobtained + ?, totalmarks = totalmarks + ?,
+                   questionsanswered = questionsanswered + 1,
+                   totalnoofquestionsright = totalnoofquestionsright + ?
+             WHERE id = ?";
+    $DB->execute($sql, [$obtainedmarks, $maxmarks, $fraction > 0 ? 1 : 0, $session->id]);
+
+    if (empty($qpractice->pathmode)) {
+        return;
+    }
+    if (qpractice_record_path_answer($qpractice->id, $session->userid, $obtainedmarks, $maxmarks)) {
+        $status = qpractice_get_path_status($qpractice->id, $session->userid);
+        $a = (object) [
+            'stage' => $status->stageno,
+            'total' => $status->totalstages,
+            'category' => format_string($status->categoryname),
+        ];
+        \core\notification::add(get_string('pathtargetunlocked', 'qpractice', $a), \core\notification::SUCCESS);
+        qpractice_queue_stage_confetti($session->id, $qpractice);
+    }
+}
+
+/**
+ * Save and count the answer to a session's current question, then start the next question.
+ *
+ * When no question is left the session is finished, so that the question just counted
+ * cannot be counted again from the summary page.
+ *
+ * @param stdClass $session The qpractice_session record.
+ * @param stdClass $qpractice The instance.
+ * @param question_usage_by_activity $quba The session's question usage.
+ * @param array|null $postdata Submitted response, or null to use the current request.
+ * @return int|null Slot of the next question, or null if there are no more.
+ */
+function qpractice_answer_and_continue(
+    stdClass $session,
+    stdClass $qpractice,
+    question_usage_by_activity $quba,
+    ?array $postdata = null
+): ?int {
+    global $DB;
+
+    $transaction = $DB->start_delegated_transaction();
+    $slots = $quba->get_slots();
+    $slot = end($slots);
+    if ($slot) {
+        // Save the response submitted with the click first, or deferred feedback loses it.
+        $quba->process_all_actions(null, $postdata);
+        $quba->finish_question($slot);
+        qpractice_count_answer(
+            $session,
+            $qpractice,
+            (float) $quba->get_question_fraction($slot),
+            (float) $quba->get_question_max_mark($slot)
+        );
+    }
+
+    $nextslot = get_next_question($session->id, $quba);
+    if ($nextslot === null) {
+        // Starting a question saves the usage; with none to start, save the answer here.
+        question_engine::save_questions_usage_by_activity($quba);
+        $DB->set_field('qpractice_session', 'status', 'finished', ['id' => $session->id]);
+    }
+    $transaction->allow_commit();
+    return $nextslot;
+}
+
+/**
+ * Add the next question to the usage and start it.
  *
  * @param int $sessionid
  * @param question_usage_by_activity $quba
- * @return integer
+ * @return int|null The new slot, or null if there are no more questions.
  */
-function get_next_question(int $sessionid, question_usage_by_activity $quba): int {
+function get_next_question(int $sessionid, question_usage_by_activity $quba): ?int {
 
     global $DB;
 
@@ -385,8 +466,7 @@ function get_next_question(int $sessionid, question_usage_by_activity $quba): in
     }
 
     if ($questionid == null) {
-        $viewurl = new moodle_url('/mod/qpractice/summary.php', ['id' => $sessionid]);
-        redirect($viewurl, get_string('nomorequestions', 'qpractice'));
+        return null;
     }
 
     $question = question_bank::load_question($questionid->id, false);
