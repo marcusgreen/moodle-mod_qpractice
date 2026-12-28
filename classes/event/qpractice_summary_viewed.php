@@ -24,6 +24,7 @@
  */
 
 namespace mod_qpractice\event;
+
 /**
  * The qpractice_viewed event.
  *

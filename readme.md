@@ -7,6 +7,9 @@ https://docs.moodle.org/en/Question_practice_module
 
 Copy files to a folder under moodle\mod called qpractice
 
+Optional: [local_confetti](https://github.com/marcusgreen/moodle-local_confetti) version
+2026122100 or later, to throw confetti when a student passes a category path stage.
+
 Code at https://github.com/marcusgreen/moodle-mod_qpractice
 Wiki comments at
 https://github.com/marcusgreen/moodle-mod_qpractice/wiki

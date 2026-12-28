@@ -1,3 +1,28 @@
+### Moodle Question practice 2.0.0 Dec 2026
+
+Requires Moodle 5.2.
+
+New features
+- Category path: students work through question categories in stages, moving on when they reach
+  a target score. Optionally show completed stages, and throw confetti when a stage is passed
+  (needs the local_confetti plugin).
+- Grades: send a grade to the gradebook from the highest, average or latest session, or from
+  category path progress. Existing activities stay ungraded.
+- Students can practise only the questions they previously got wrong, if the activity allows it.
+- Progress is shown during a session, and the session summary has a score for each category.
+- Activities can be backed up, restored and duplicated with their categories and student data.
+
+Changes
+- Students see only their own past sessions. Teachers see everyone's.
+- Teachers no longer see "Create a new session" unless they have permission to practise.
+- A session finishes when there are no more questions.
+
+Fixes
+- The last answer in a session is always counted, and only once.
+- Deleting an activity or a user's data also deletes the students' answers. Upgrading
+  permanently deletes answers left behind by earlier deletions.
+- The privacy export includes the categories and answers of each session.
+
 ### Moodle Question practice 1.5 Apr 2026
 
 Confirmed compatibility with Moodle 5.2
@@ -34,9 +59,3 @@ Updated to be compatible with Moodle v5 Migrated to use mustache and a Moodle 4.
 - Code to ensure jquery initialisation e.g in gapfill and ordering 3rd party questions
 - Replaced deprecatied function call add_intro_editor with standard_intro_elements
 - Replaced save_questionss_usage_by_activity with inline code to avoid exception message
-
-
-
-
-
-

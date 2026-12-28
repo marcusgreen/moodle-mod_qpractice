@@ -24,18 +24,26 @@
 
 require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
 require_once($CFG->libdir . '/questionlib.php');
+require_once(dirname(__FILE__) . '/lib.php');
+require_once(dirname(__FILE__) . '/locallib.php');
 require_once(dirname(__FILE__) . '/renderer.php');
 require_once("$CFG->libdir/formslib.php");
 
 $sessionid = required_param('id', PARAM_INT); // Sessionid.
-$session = $DB->get_record('qpractice_session', ['id' => $sessionid]);
-$cm = get_coursemodule_from_instance('qpractice', $session->qpracticeid);
-$course = $DB->get_record('course', ['id' => $cm->course]);
-$qpractice = $DB->get_record('qpractice', ['id' => $cm->instance]);
+$session = $DB->get_record('qpractice_session', ['id' => $sessionid], '*', MUST_EXIST);
+$cm = get_coursemodule_from_instance('qpractice', $session->qpracticeid, 0, false, MUST_EXIST);
+$course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
+$qpractice = $DB->get_record('qpractice', ['id' => $cm->instance], '*', MUST_EXIST);
 
 require_login($course, true, $cm);
 
 $context = context_module::instance($cm->id);
+require_capability('mod/qpractice:view', $context);
+// Users may see their own sessions; other users' sessions need the view-all capability.
+$isowner = ($session->userid == $USER->id);
+if (!$isowner) {
+    require_capability('mod/qpractice:viewallreports', $context);
+}
 
 $params = [
     'objectid' => $cm->id,
@@ -48,33 +56,28 @@ $event->trigger();
 $actionurl = new moodle_url('/mod/qpractice/attempt.php', ['id' => $sessionid]);
 $stopurl = new moodle_url('/mod/qpractice/view.php', ['id' => $cm->id]);
 
-if (data_submitted()) {
+// Only the owner may resume or finish a session.
+if ($isowner && data_submitted()) {
+    require_sesskey();
     if (optional_param('back', null, PARAM_BOOL)) {
         redirect($actionurl);
     } if (optional_param('finish', null, PARAM_BOOL)) {
+        // A session already finished has had its last slot counted; a repeated post must not count it again.
+        if ($session->status !== 'inprogress') {
+            redirect($stopurl);
+        }
         $quba = question_engine::load_questions_usage_by_activity($session->questionusageid);
         $DB->set_field('qpractice_session', 'status', 'finished', ['id' => $sessionid]);
         $slots = $quba->get_slots();
         $slot = end($slots);
-        if (!$slot) {
-            redirect($stopurl);
-        } else {
-            $fraction = $quba->get_question_fraction($slot);
-            $maxmarks = $quba->get_question_max_mark($slot);
-            $obtainedmarks = $fraction * $maxmarks;
-            $updatesql = "UPDATE {qpractice_session}
-                          SET marksobtained = marksobtained + ?, totalmarks = totalmarks + ?
-                        WHERE id=?";
-            $DB->execute($updatesql, [$obtainedmarks, $maxmarks, $sessionid]);
-            if ($fraction > 0) {
-                $updatesql1 = "UPDATE {qpractice_session}
-                          SET totalnoofquestionsright = totalnoofquestionsright + '1'
-                        WHERE id=?";
-                $DB->execute($updatesql1, [$sessionid]);
-            }
-            $DB->set_field('qpractice_session', 'status', 'finished', ['id' => $sessionid]);
-            redirect($stopurl);
+        // Each "Next" counts the slot it finishes and then adds a new one, so only this last
+        // slot is still uncounted. Count it only if it was graded: an unanswered question adds nothing.
+        $fraction = $slot ? $quba->get_question_fraction($slot) : null;
+        if ($fraction !== null) {
+            qpractice_count_answer($session, $qpractice, $fraction, $quba->get_question_max_mark($slot));
+            qpractice_update_grades($qpractice, (int) $session->userid);
         }
+        redirect($stopurl);
     }
 }
 $PAGE->set_title($qpractice->name);
@@ -82,10 +85,11 @@ $PAGE->set_heading($course->fullname);
 $PAGE->set_context($context);
 $PAGE->set_url('/mod/qpractice/summary.php', ['id' => $sessionid]);
 $output = $PAGE->get_renderer('mod_qpractice');
+// The last answer can pass a stage and end the session when no questions are left.
+qpractice_throw_queued_stage_confetti($sessionid);
 
 echo $OUTPUT->header();
-echo $output->summary_table($sessionid);
-echo $output->summary_form($sessionid);
+echo $output->summary_page($session, $cm, $isowner);
 
 // Finish the page.
 echo $OUTPUT->footer();

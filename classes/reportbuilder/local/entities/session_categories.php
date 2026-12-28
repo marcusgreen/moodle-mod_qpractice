@@ -22,6 +22,7 @@ use core_reportbuilder\local\report\column;
 use core_reportbuilder\local\report\filter;
 use core_reportbuilder\local\filters\number;
 use core_reportbuilder\local\filters\date;
+use core_reportbuilder\local\helpers\database;
 
 /**
  * Reportbuilder entity sessions.
@@ -46,10 +47,12 @@ class session_categories extends base {
      */
     protected function get_default_tables(): array {
         return [
-            'sessions' => 'qpractice_sessions',
-            'session_categoriess' => 'qpractice_session_cats',
-            'qpractice_categories' => 'qpractice_categories',
+            'qpractice_session' => 'qpractice_session',
+            'qpractice_session_cats' => 'qpractice_session_cats',
             'question_categories' => 'question_categories',
+            'question_bank_entries' => 'question_bank_entries',
+            'question_versions' => 'question_versions',
+            'question_attempts' => 'question_attempts',
         ];
     }
 
@@ -84,13 +87,42 @@ class session_categories extends base {
      */
     protected function get_all_columns(): array {
         $columns = [];
+
+        // Get table aliases.
+        $sessionsalias = $this->get_table_alias('qpractice_session');
+        $sessioncatsalias = $this->get_table_alias('qpractice_session_cats');
+        $questioncatsalias = $this->get_table_alias('question_categories');
+
+        // Category name column.
         $column = (new column(
-            'practicedate',
-            new lang_string('practicedate', 'mod_qpractice'),
+            'categoryname',
+            new lang_string('categoryname', 'mod_qpractice'),
             $this->get_entity_name()
         ));
-        $column->add_field('practicedate');
-        $column->add_field('id');
+        $column->add_field("{$questioncatsalias}.name", 'categoryname');
+        $columns[] = $column;
+
+        // Question count column.
+        // Counts come from the question each attempt actually used, joined via the question bank
+        // entry/version chain, and restricted to the current session's question usage.
+        $questionbankentriesalias = $this->get_table_alias('question_bank_entries');
+        $questionversionsalias = $this->get_table_alias('question_versions');
+        $questionattemptsalias = $this->get_table_alias('question_attempts');
+
+        $column = (new column(
+            'questioncount',
+            new lang_string('questioncount', 'mod_qpractice'),
+            $this->get_entity_name()
+        ));
+        $column->add_join("LEFT JOIN {question_bank_entries} {$questionbankentriesalias}
+                                   ON {$questionbankentriesalias}.questioncategoryid = {$questioncatsalias}.id");
+        $column->add_join("LEFT JOIN {question_versions} {$questionversionsalias}
+                                   ON {$questionversionsalias}.questionbankentryid = {$questionbankentriesalias}.id");
+        $column->add_join("LEFT JOIN {question_attempts} {$questionattemptsalias}
+                                   ON {$questionattemptsalias}.questionid = {$questionversionsalias}.questionid
+                                  AND {$questionattemptsalias}.questionusageid = {$sessionsalias}.questionusageid");
+        $column->add_field("{$questionattemptsalias}.id", 'questioncount');
+        $column->set_is_sortable(true);
         $columns[] = $column;
 
         return $columns;

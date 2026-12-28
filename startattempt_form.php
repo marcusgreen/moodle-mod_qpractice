@@ -24,6 +24,7 @@
  * @copyright  2013 Jayesh Anandani
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 defined('MOODLE_INTERNAL') || die();
 
 require_once("$CFG->libdir/formslib.php");
@@ -50,26 +51,60 @@ class mod_qpractice_startattempt_form extends moodleform {
         $mform->addElement('header', 'general', get_string('setuppractice', 'qpractice'));
         $mform->setType('eranchor', PARAM_TEXT);
         $categories = $this->_customdata['categories'];
-        if (count($categories) > 1) {
-            foreach ($categories as $category) {
-                $cbx[] = $mform->createElement('checkbox', $category->categoryid, $category->name);
-            }
-            $mform->addGroup($cbx, 'categories', get_string('category'));
-        } else {
+        $pathmode = !empty($this->_customdata['pathmode']);
+        if (!$categories) {
+            $mform->addElement('static', 'category', get_string('category'), get_string('nomorequestions', 'qpractice'));
+        } else if ($pathmode || count($categories) == 1) {
+            // Path mode (or only one category available): nothing to choose, the category
+            // is fixed, so just show it and submit it as a hidden checkbox.
             $category = reset($categories);
             $mform->addElement('static', 'category', get_string('category'), $category->name);
             $categoryelement[] = $mform->createElement('advcheckbox', $category->categoryid, null, null, ['hidden=true']);
 
             $mform->addGroup($categoryelement, 'categories');
+        } else {
+            foreach ($categories as $category) {
+                $cbx[] = $mform->createElement('checkbox', $category->categoryid, $category->name);
+            }
+            $mform->addGroup($cbx, 'categories', get_string('category'));
         }
-        $mform->addElement('select', 'behaviour', get_string('behaviour', 'qpractice'), $this->_customdata['behaviours']);
+        $behaviours = $this->_customdata['behaviours'];
+        if (count($behaviours) == 1) {
+            // Only one behaviour: nothing to choose, so just show it. get_data() supplies it.
+            $mform->addElement('static', 'behaviour', get_string('behaviour', 'qpractice'), reset($behaviours));
+        } else {
+            $mform->addElement('select', 'behaviour', get_string('behaviour', 'qpractice'), $behaviours);
+        }
+
+        if (!empty($this->_customdata['showwrongonly'])) {
+            $mform->addElement('advcheckbox', 'wrongonly', get_string('onlyincorrect', 'qpractice'));
+            $mform->setDefault('wrongonly', 0);
+        }
 
         $this->add_action_buttons(true, get_string('startpractice', 'qpractice'));
 
         $mform->addElement('hidden', 'id', 0);
         $mform->setType('id', PARAM_INT);
-        $mform->addElement('hidden', 'instanceid', $this->_customdata['instanceid']);
-        $mform->setType('instanceid', PARAM_INT);
+    }
+
+    /**
+     * Return the submitted data, adding the activity's instance id, and the behaviour when
+     * there was only one to show.
+     *
+     * Neither is submitted with the form, so they cannot be altered.
+     *
+     * @return stdClass|null
+     */
+    public function get_data() {
+        $data = parent::get_data();
+        $behaviours = $this->_customdata['behaviours'];
+        if ($data) {
+            $data->instanceid = $this->_customdata['instanceid'];
+            if (count($behaviours) == 1) {
+                $data->behaviour = array_key_first($behaviours);
+            }
+        }
+        return $data;
     }
 
     /**

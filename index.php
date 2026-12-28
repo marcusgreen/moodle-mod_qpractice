@@ -26,15 +26,18 @@
 require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
 require_once(dirname(__FILE__) . '/lib.php');
 
-require_login();
-
 $courseid = required_param('id', PARAM_INT);   // Course.
 
-$PAGE->set_context(context_system::instance());
-$PAGE->set_url(new moodle_url('/mod/qpractice/index.php'));
+$course = get_course($courseid);
+require_course_login($course);
+
+$PAGE->set_url(new moodle_url('/mod/qpractice/index.php', ['id' => $courseid]));
+$PAGE->set_pagelayout('incourse');
+$PAGE->set_title(get_string('modulenameplural', 'qpractice'));
+$PAGE->set_heading(format_string($course->fullname));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading('mod_qpractice');
+echo $OUTPUT->heading(get_string('modulenameplural', 'qpractice'));
 
 $report = \core_reportbuilder\system_report_factory::create(
     \mod_qpractice\reportbuilder\local\systemreports\qpractice_sessions_report::class,

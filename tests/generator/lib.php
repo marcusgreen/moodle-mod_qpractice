@@ -38,7 +38,7 @@ class mod_qpractice_generator extends testing_module_generator {
      * @return stdClass The created instance object.
      */
     public function create_instance($record = null, ?array $options = null) {
-        global $CFG;
+        global $CFG, $DB;
         require_once($CFG->dirroot . '/mod/qpractice/locallib.php');
         $record = (object)(array)$record;
         $defaultquizsettings = [
@@ -46,12 +46,21 @@ class mod_qpractice_generator extends testing_module_generator {
             'name'                    => 'QpracticeTest',
             'intro      '             => '',
             'introformat'             => 1,
-            'behaviour'               => ['interactive'],
+            'behaviour'               => ['interactive' => 1],
              ];
         foreach ($defaultquizsettings as $name => $value) {
             if (!isset($record->{$name})) {
                 $record->{$name} = $value;
             }
+        }
+        // Question categories offered in free-choice mode, by name, comma separated.
+        if (!empty($record->questioncategories)) {
+            $record->categories = [];
+            foreach (explode(',', $record->questioncategories) as $name) {
+                $categoryid = $DB->get_field('question_categories', 'id', ['name' => trim($name)], MUST_EXIST);
+                $record->categories[$categoryid] = 1;
+            }
+            unset($record->questioncategories);
         }
         return parent::create_instance($record, (array)$options);
     }

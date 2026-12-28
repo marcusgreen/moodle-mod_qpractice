@@ -1,0 +1,176 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_qpractice/summary
+
+    Summary of one practice session: headline figures, the score in each
+    category, and the actions available (resume, finish, categories covered).
+
+    Classes required for JS:
+    * none
+
+    Data attributes required for JS:
+    * none
+
+    Context variables required for this template:
+    * finished bool True once the session has been finished.
+    * hasanswers bool True if at least one question has been answered.
+    * answered int Questions answered.
+    * right int Questions answered with any credit.
+    * marks string Marks obtained, formatted.
+    * totalmarks string Marks available for the questions answered, formatted.
+    * percent int Marks obtained as a percentage of marks available.
+    * hascategories bool True if there is a score for at least one category.
+    * categories array Score in each category.
+      * name string Category name, formatted.
+      * count int Questions answered in the category.
+      * right int Questions answered with any credit.
+      * marks string Marks obtained of marks available, formatted.
+      * percent int Marks obtained as a percentage.
+    * canact bool True if the viewer may resume or finish the session.
+    * actionurl string URL the resume and finish buttons post to.
+    * sesskey string Session key for the resume and finish form.
+    * reporturl string URL of the categories covered report.
+
+    Example context (json):
+    {
+        "finished": false,
+        "hasanswers": true,
+        "answered": 8,
+        "right": 6,
+        "marks": "6.00",
+        "totalmarks": "8.00",
+        "percent": 75,
+        "hascategories": true,
+        "categories": [
+            {"name": "Algebra", "count": 5, "right": 4, "marks": "4.00/5.00", "percent": 80},
+            {"name": "Geometry", "count": 3, "right": 2, "marks": "2.00/3.00", "percent": 67}
+        ],
+        "canact": true,
+        "actionurl": "https://example.com/mod/qpractice/summary.php?id=1",
+        "sesskey": "abc123",
+        "reporturl": "https://example.com/mod/qpractice/report_by_category.php?sessionid=1&cmid=2"
+    }
+}}
+<div class="qpractice-summary">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h3 class="h4 mb-0">{{#str}} sessionsummary, mod_qpractice {{/str}}</h3>
+        {{#finished}}
+            <span class="badge bg-secondary">{{#str}} sessionfinished, mod_qpractice {{/str}}</span>
+        {{/finished}}
+        {{^finished}}
+            <span class="badge bg-info text-dark">{{#str}} sessioninprogress, mod_qpractice {{/str}}</span>
+        {{/finished}}
+    </div>
+
+    {{#hasanswers}}
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="card h-100 qpractice-stat">
+                    <div class="card-body">
+                        <div class="text-muted small">{{#str}} answered, mod_qpractice {{/str}}</div>
+                        <div class="qpractice-stat-value">{{answered}}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card h-100 qpractice-stat">
+                    <div class="card-body">
+                        <div class="text-muted small">{{#str}} correct, mod_qpractice {{/str}}</div>
+                        <div class="qpractice-stat-value">{{right}}<span class="qpractice-stat-of">/{{answered}}</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card h-100 qpractice-stat">
+                    <div class="card-body">
+                        <div class="text-muted small">{{#str}} score, mod_qpractice {{/str}}</div>
+                        <div class="qpractice-stat-value">{{marks}}<span class="qpractice-stat-of">/{{totalmarks}}</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card h-100 qpractice-stat">
+                    <div class="card-body">
+                        <div class="text-muted small">{{#str}} percentage, mod_qpractice {{/str}}</div>
+                        <div class="qpractice-stat-value">{{percent}}%</div>
+                        <div class="progress mt-2" style="height: .5rem;">
+                            <div class="progress-bar" role="progressbar" style="width: {{percent}}%;"
+                                aria-valuenow="{{percent}}" aria-valuemin="0" aria-valuemax="100"
+                                aria-label="{{#str}} percentage, mod_qpractice {{/str}}"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{#hascategories}}
+            <h4 class="h5">{{#str}} categorybreakdown, mod_qpractice {{/str}}</h4>
+            <div class="table-responsive mb-4">
+                <table class="table table-sm align-middle qpracticecategorybreakdown">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{#str}} category, mod_qpractice {{/str}}</th>
+                            <th scope="col" class="text-end">{{#str}} answered, mod_qpractice {{/str}}</th>
+                            <th scope="col" class="text-end">{{#str}} correct, mod_qpractice {{/str}}</th>
+                            <th scope="col" class="text-end">{{#str}} score, mod_qpractice {{/str}}</th>
+                            <th scope="col" class="qpractice-percent-col">{{#str}} percentage, mod_qpractice {{/str}}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#categories}}
+                            <tr>
+                                <th scope="row" class="fw-normal">{{name}}</th>
+                                <td class="text-end">{{count}}</td>
+                                <td class="text-end">{{right}}</td>
+                                <td class="text-end">{{marks}}</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1" style="height: .5rem;">
+                                            <div class="progress-bar" role="progressbar" style="width: {{percent}}%;"
+                                                aria-valuenow="{{percent}}" aria-valuemin="0" aria-valuemax="100"
+                                                aria-label="{{name}}"></div>
+                                        </div>
+                                        <span class="qpractice-percent">{{percent}}%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        {{/categories}}
+                    </tbody>
+                </table>
+            </div>
+        {{/hascategories}}
+    {{/hasanswers}}
+    {{^hasanswers}}
+        <div class="alert alert-info">{{#str}} noquestionsanswered, mod_qpractice {{/str}}</div>
+    {{/hasanswers}}
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        {{#canact}}
+            <form method="post" action="{{actionurl}}" class="d-flex flex-wrap gap-2">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <button type="submit" name="finish" value="1" class="btn btn-primary">
+                    {{#str}} submitandfinish, mod_qpractice {{/str}}
+                </button>
+                <button type="submit" name="back" value="1" class="btn btn-secondary">
+                    {{#str}} resumepractice, mod_qpractice {{/str}}
+                </button>
+            </form>
+        {{/canact}}
+        <a href="{{reporturl}}" class="btn btn-outline-secondary">{{#str}} viewpastsessions, mod_qpractice {{/str}}</a>
+    </div>
+</div>

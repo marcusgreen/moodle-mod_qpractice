@@ -22,6 +22,7 @@
  * @copyright  2019 Marcus Green
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * */
+
 namespace mod_qpractice;
 
 defined('MOODLE_INTERNAL') || die();
@@ -88,12 +89,76 @@ final class lib_test extends \advanced_testcase {
         // Setup a qpractice instance.
         $qpracticegenerator = $this->getDataGenerator()->get_plugin_generator('mod_qpractice');
         $qpractice = $qpracticegenerator->create_instance(['course' => $SITE->id]);
+
+        // Create some related records to test deletion.
+        $session = (object) [
+            'qpracticeid' => $qpractice->id,
+            'userid' => 2,
+            'timecreated' => time(),
+            'practicedate' => time(),
+             'questionusageid' => 1,
+            'typeofpractice' => 1,
+        ];
+        $sessionid = $DB->insert_record('qpractice_session', $session);
+
+        $sessioncat = (object) [
+            'session' => $sessionid,
+            'category' => 1,
+        ];
+        $DB->insert_record('qpractice_session_cats', $sessioncat);
+
+        $qpracat = (object) [
+            'qpracticeid' => $qpractice->id,
+            'categoryid' => 1,
+        ];
+        $DB->insert_record('qpractice_categories', $qpracat);
+
         qpractice_delete_instance($qpractice->id);
 
         // Check that the qpractice was removed.
         $count = $DB->count_records('qpractice', ['id' => $qpractice->id]);
         $this->assertEquals(0, $count);
+
+        // Check that related records were also removed.
+        $count = $DB->count_records('qpractice_session', ['qpracticeid' => $qpractice->id]);
+        $this->assertEquals(0, $count);
+
+        $count = $DB->count_records('qpractice_session_cats', ['session' => $sessionid]);
+        $this->assertEquals(0, $count);
+
+        $count = $DB->count_records('qpractice_categories', ['qpracticeid' => $qpractice->id]);
+        $this->assertEquals(0, $count);
     }
+    /**
+     * Update an instance and check that the record is updated
+     * @covers ::update_instance()
+     * @return void
+     */
+    public function test_qpractice_update_instance(): void {
+        global $SITE, $DB;
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+
+        // Setup a qpractice instance.
+        $qpracticegenerator = $this->getDataGenerator()->get_plugin_generator('mod_qpractice');
+        $qpractice = $qpracticegenerator->create_instance(['course' => $SITE->id]);
+
+        // Update the instance.
+        $updaterecord = new \stdClass();
+        $updaterecord->id = $qpractice->id;
+        $updaterecord->instance = $qpractice->id;
+        $updaterecord->name = 'Updated QPractice';
+        $updaterecord->behaviour = ['interactive' => 1];
+        $updaterecord->categories = [];
+
+        $result = qpractice_update_instance($updaterecord, null);
+        $this->assertTrue($result);
+
+        // Check that the record was updated.
+        $updated = $DB->get_record('qpractice', ['id' => $qpractice->id]);
+        $this->assertEquals('Updated QPractice', $updated->name);
+    }
+
     /**
      * initialise globally available object for user
      * in other methods.

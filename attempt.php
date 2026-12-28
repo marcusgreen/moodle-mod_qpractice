@@ -24,6 +24,7 @@
 
 require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
 require_once($CFG->libdir . '/questionlib.php');
+require_once(dirname(__FILE__) . '/lib.php');
 require_once(dirname(__FILE__) . '/locallib.php');
 require_once($CFG->libdir . '/filelib.php');
 
@@ -31,14 +32,27 @@ use mod_qpractice\event\qpractice_attempted;
 use mod_qpractice\event\qpractice_finished;
 
 $sessionid = required_param('id', PARAM_INT);
-$session = $DB->get_record('qpractice_session', ['id' => $sessionid]);
+$session = $DB->get_record('qpractice_session', ['id' => $sessionid], '*', MUST_EXIST);
 
-$cm = get_coursemodule_from_instance('qpractice', $session->qpracticeid);
-$course = $DB->get_record('course', ['id' => $cm->course]);
+$cm = get_coursemodule_from_instance('qpractice', $session->qpracticeid, 0, false, MUST_EXIST);
+$course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
 
 require_login($course, true, $cm);
 $context = context_module::instance($cm->id);
 require_capability('mod/qpractice:attempt', $context);
+// Only the owner of a session may view or answer its questions.
+if ($session->userid != $USER->id) {
+    throw new moodle_exception('nopermission', 'qpractice');
+}
+
+$actionurl = new moodle_url('/mod/qpractice/attempt.php', ['id' => $sessionid]);
+$stopurl = new moodle_url('/mod/qpractice/summary.php', ['id' => $sessionid]);
+
+// A finished session takes no more answers: its questions have already been counted.
+if ($session->status !== 'inprogress') {
+    redirect($stopurl);
+}
+
 $params = [
     'objectid' => $cm->id,
     'context' => $context,
@@ -48,33 +62,17 @@ $event->trigger();
 
 $quba = question_engine::load_questions_usage_by_activity($session->questionusageid);
 
-$actionurl = new moodle_url('/mod/qpractice/attempt.php', ['id' => $sessionid]);
-$stopurl = new moodle_url('/mod/qpractice/summary.php', ['id' => $sessionid]);
-
 if (data_submitted()) {
+    require_sesskey();
     if (optional_param('next', null, PARAM_BOOL)) {
         // There is submitted data. Process it.
-        $transaction = $DB->start_delegated_transaction();
-        $slots = $quba->get_slots();
-        $slot = end($slots);
-        $quba->finish_question($slot);
-        $fraction = $quba->get_question_fraction($slot);
-        $maxmarks = $quba->get_question_max_mark($slot);
-        $obtainedmarks = $fraction * $maxmarks;
-        $updatesql = "UPDATE {qpractice_session}
-                          SET marksobtained = marksobtained + ?, totalmarks = totalmarks + ?
-                        WHERE id=?";
-        $DB->execute($updatesql, [$obtainedmarks, $maxmarks, $sessionid]);
-
-        if ($fraction > 0) {
-            $updatesql1 = "UPDATE {qpractice_session}
-                          SET totalnoofquestionsright = totalnoofquestionsright + '1'
-                        WHERE id=?";
-            $DB->execute($updatesql1, [$sessionid]);
+        $qpractice = $DB->get_record('qpractice', ['id' => $session->qpracticeid], '*', MUST_EXIST);
+        $slot = qpractice_answer_and_continue($session, $qpractice, $quba);
+        // After the answer is committed, so a gradebook failure cannot undo it.
+        qpractice_update_grades($qpractice, (int) $session->userid);
+        if ($slot === null) {
+            redirect($stopurl, get_string('nomorequestions', 'qpractice'));
         }
-        $slot = get_next_question($sessionid, $quba);
-        $question = $quba->get_question($slot);
-        $transaction->allow_commit();
         redirect($actionurl);
     } else if (optional_param('finish', null, PARAM_BOOL)) {
         question_engine::save_questions_usage_by_activity($quba);
@@ -99,12 +97,13 @@ if (data_submitted()) {
     $slot = end($slots);
     if (!$slot) {
         $slot = get_next_question($sessionid, $quba);
-        $question = $quba->get_question($slot);
-    } else {
-        // The current question is still in progress. Continue with it.
-        $question = $quba->get_question($slot);
+        if ($slot === null) {
+            redirect($stopurl, get_string('nomorequestions', 'qpractice'));
+        }
     }
 }
+
+qpractice_throw_queued_stage_confetti($sessionid);
 
 $options = new question_display_options();
 $options->flags = false;
@@ -113,11 +112,14 @@ $headtags .= $quba->render_question_head_html($slot);
 $headtags .= question_engine::initialise_js();
 // Start output.
 $PAGE->set_url('/mod/qpractice/attempt.php', ['id' => $sessionid]);
-$title = get_string('practicesession', 'qpractice', format_string($question->name));
+$title = get_string('practicesession', 'qpractice');
 $PAGE->set_title($title);
 $PAGE->set_heading($title);
 $PAGE->set_context($context);
 echo $OUTPUT->header();
+
+$output = $PAGE->get_renderer('mod_qpractice');
+echo $output->attempt_progress($sessionid, $quba);
 
 // Start the question form.
 
@@ -141,16 +143,12 @@ $html .= $quba->render_question($slot, $options, $slot);
 
 // Finish the question form.
 $html .= html_writer::start_tag('div');
+// Stop practice is in the progress summary above, away from this button.
 $html .= html_writer::empty_tag('input', [
             'type' => 'submit',
-            'class' => 'qpbtn submit',
+            'class' => 'btn btn-primary',
             'name' => 'next',
             'value' => get_string('nextquestion', 'qpractice')]);
-$html .= html_writer::empty_tag('input', [
-            'type' => 'submit',
-            'class' => 'qpbtn submit',
-            'name' => 'finish',
-            'value' => get_string('stoppractice', 'qpractice')]);
 $html .= html_writer::end_tag('div');
 $html .= html_writer::end_tag('form');
 

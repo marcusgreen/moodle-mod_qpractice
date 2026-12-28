@@ -15,9 +15,10 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace mod_qpractice\reportbuilder\local\systemreports;
-use core_reportbuilder\local\helpers\database;
+
 use core_reportbuilder\system_report;
 use mod_qpractice\reportbuilder\local\entities\sessions;
+use mod_qpractice\reportbuilder\local\session_access;
 
 /**
  *
@@ -26,56 +27,26 @@ use mod_qpractice\reportbuilder\local\entities\sessions;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qpractice_sessions_report extends system_report {
-    /** @var \stdClass the course to constrain the report to. */
-    protected \stdClass $course;
+    use session_access;
 
     /**
      * Initialise report, we need to set the main table, load our entities and set columns/filters
      */
     protected function initialise(): void {
-        global $COURSE;
         $sessions = new sessions();
         $sessionsalias = $sessions->get_table_alias('sessions');
         $this->add_entity($sessions);
         $this->set_main_table('qpractice_session', $sessionsalias);
 
-        // Determine the current activity via context; avoid relying on request params.
-        $context = $this->get_context();
-        if ($context instanceof \context_module) {
-            $cmid = $context->instanceid;
-        } else {
-            $cmid = optional_param('id', 0, PARAM_INT);
-        }
-        if ($cmid) {
-            $cm = get_coursemodule_from_id('qpractice', $cmid, 0, false, MUST_EXIST);
-            $qpracticeinstanceid = $cm->instance;
-        } else {
-            // Fallback: no cmid available, skip constraining to a single instance.
-            $qpracticeinstanceid = null;
-        }
-
         // Add join with fully qualified column names.
         $this->add_join('JOIN {qpractice} qp ON qp.id = ' . $sessionsalias . '.qpracticeid');
 
-        if ($qpracticeinstanceid !== null) {
-            $paramname = database::generate_param_name();
-            $this->add_base_condition_sql("qp.id = :$paramname", [$paramname => $qpracticeinstanceid]);
-        }
+        $this->limit_to_visible_sessions($sessionsalias);
 
         $this->add_columns();
         $this->add_filters_from_entities(['sessions:marksobtained']);
         $this->add_filters_from_entities(['sessions:practicedate']);
         $this->set_downloadable(true, get_string('pluginname', 'mod_qpractice'));
-    }
-
-
-    /**
-     * Validates access to view this report
-     *
-     * @return bool
-     */
-    protected function can_view(): bool {
-        return true;
     }
 
     /**
@@ -90,6 +61,7 @@ class qpractice_sessions_report extends system_report {
             'sessions:marksobtained',
             'sessions:totalnoofquestions',
             'sessions:totalnoofquestionsright',
+            'sessions:viewdetails',
         ];
         $this->add_columns_from_entities($columns);
     }

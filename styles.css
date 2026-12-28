@@ -8,6 +8,28 @@
     box-shadow: 0 0 5px #7bc1f7;
 }
 
+/* View page action cards. */
+.qpractice-actions{
+    margin-top: 1rem;
+}
+.qpractice-action-card{
+    border-radius: 0.5rem;
+    transition: box-shadow 0.15s ease-in-out, transform 0.15s ease-in-out;
+}
+.qpractice-action-card:hover{
+    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.12);
+    transform: translateY(-2px);
+}
+.qpractice-action-card .qpractice-action-icon{
+    width: 2.5rem;
+    height: 2.5rem;
+    opacity: 0.85;
+}
+.qpractice-action-card .btn{
+    align-self: center;
+    min-width: 60%;
+}
+
 .qpractice .qp-bank-name{
     margin-top: 0.75rem;
     margin-bottom: 0.25rem;
@@ -30,3 +52,185 @@
     padding-right:0.25em;
 }
 .qpractice label {padding-right:0.24em; display: inline; float: left; } label:after { content: "" }
+
+/* Category path stages on the settings form: separate each stage (after the first) visually. */
+#page-mod-qpractice-mod [id^="fgroup_id_pathstageactions_"] ~ [id^="fitem_id_pathstageheading_"] {
+    border-top: 1px solid var(--bs-border-color, #dee2e6);
+    margin-top: 1rem;
+    padding-top: 1rem;
+}
+#page-mod-qpractice-mod [id^="fitem_id_pathstageheading_"] .col-form-label {
+    font-weight: bold;
+}
+
+/* Stage category autocomplete: show the category tree. */
+#page-mod-qpractice-mod [id^="fitem_id_pathstage"] .form-autocomplete-suggestions {
+    min-width: 28rem;
+    max-width: calc(100vw - 2rem);
+}
+/* The single-select autocomplete adds a blank option; the selection's × clears instead.
+   !important because the autocomplete's filtering sets display inline. */
+#page-mod-qpractice-mod [id^="fitem_id_pathstagecategory_"] .form-autocomplete-suggestions li[data-value=""] {
+    display: none !important; /* stylelint-disable-line declaration-no-important */
+}
+/* Inline-flex, not flex: a block would leave the whitespace around it in the <li>
+   as an extra empty line. */
+.form-autocomplete-suggestions .qp-catopt {
+    display: inline-flex;
+    width: 100%;
+    vertical-align: top;
+    --qp-guide-color: var(--bs-gray-500, #adb5bd);
+}
+.form-autocomplete-suggestions .qp-catopt-text {
+    flex: 1;
+    min-width: 0;
+}
+/* Tree guides: one column per level. The lines are positioned against the <li>
+   itself (top: 0 / bottom: 0 / top: 50%), not against the small text span that holds
+   them: a line sized to the row's line-height falls short or runs long depending on
+   how a given browser computes that from the font, which showed up as a gap between
+   rows in Firefox. Anchoring to the row's own box needs no such guess. */
+.form-autocomplete-suggestions li {
+    position: relative;
+}
+.form-autocomplete-suggestions .qp-catopt-guide {
+    display: flex;
+    flex: none;
+    margin-right: 0.3rem;
+}
+.qp-catopt-g {
+    width: 1.1rem;
+}
+.qp-catopt-g-pipe::before,
+.qp-catopt-g-tee::before,
+.qp-catopt-g-end::before {
+    content: "";
+    position: absolute;
+    /* 16px matches the <li>'s own left padding, set by the theme, not by us; unlike
+       row height this is a plain box-model value so it doesn't vary by browser. */
+    left: calc(16px + (var(--qp-col, 0) * 1.1rem) + 0.45rem);
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid var(--qp-guide-color);
+}
+.qp-catopt-g-end::before {
+    /* Matches the ::after's top below: the row's vertical centre sits well above the
+       text's optical centre (the text sits inside a taller line box), so both are
+       nudged down by the same amount. */
+    bottom: calc(50% - 12px);
+}
+.qp-catopt-g-tee::after,
+.qp-catopt-g-end::after {
+    content: "";
+    position: absolute;
+    left: calc(16px + (var(--qp-col, 0) * 1.1rem) + 0.45rem);
+    top: calc(50% + 12px);
+    width: 0.5rem;
+    border-top: 1px solid var(--qp-guide-color);
+}
+.qp-catopt-count,
+.qp-catopt-path,
+.qp-catopt-empty {
+    color: var(--bs-secondary-color, #6c757d);
+}
+.form-autocomplete-suggestions .qp-catopt-empty {
+    cursor: default;
+}
+/* While browsing, the path is implied by the tree but kept (visually hidden) so
+   searching for a parent also finds the categories under it. */
+.form-autocomplete-suggestions .qp-catopt-path {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+/* Each bank's name heads its first category. */
+.form-autocomplete-suggestions .qp-catopt-bankstart .qp-catopt-text {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.25rem;
+}
+.form-autocomplete-suggestions .qp-catopt-bankstart .qp-catopt-path {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+    order: -1;
+    flex-basis: 100%;
+    margin-bottom: 0.15rem;
+    font-size: 0.75em;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+/* While searching, matches from different branches would look alike, so drop the tree
+   and show each one's path under its name. */
+.felement:has(input[role="combobox"]:not(:placeholder-shown)) .qp-catopt-guide {
+    display: none;
+}
+.felement:has(input[role="combobox"]:not(:placeholder-shown)) .qp-catopt-bankstart .qp-catopt-text {
+    display: block;
+}
+.felement:has(input[role="combobox"]:not(:placeholder-shown)) .form-autocomplete-suggestions .qp-catopt-path {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    clip: auto;
+    margin: 0;
+    font-size: 0.85em;
+    font-weight: normal;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: normal;
+}
+/* Keep the muted parts readable on the highlighted row. */
+.form-autocomplete-suggestions li:hover .qp-catopt,
+.form-autocomplete-suggestions li:hover .qp-catopt-count,
+.form-autocomplete-suggestions li:hover .qp-catopt-path,
+.form-autocomplete-suggestions [aria-selected="true"] .qp-catopt,
+.form-autocomplete-suggestions [aria-selected="true"] .qp-catopt-count,
+.form-autocomplete-suggestions [aria-selected="true"] .qp-catopt-path {
+    color: inherit;
+    --qp-guide-color: currentcolor;
+}
+.form-autocomplete-suggestions li:hover .qp-catopt-count,
+.form-autocomplete-suggestions li:hover .qp-catopt-path,
+.form-autocomplete-suggestions [aria-selected="true"] .qp-catopt-count,
+.form-autocomplete-suggestions [aria-selected="true"] .qp-catopt-path {
+    opacity: 0.8;
+}
+/* Once selected: the name, then its path in smaller text underneath. */
+.form-autocomplete-selection .qp-catopt-guide {
+    display: none;
+}
+.form-autocomplete-selection .qp-catopt-path {
+    display: block;
+    font-size: 0.85em;
+    font-weight: normal;
+    color: inherit;
+    opacity: 0.85;
+}
+
+/* Session summary and categories covered pages. */
+.qpractice-summary .qpractice-stat-value{
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+.qpractice-summary .qpractice-stat-of{
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--bs-secondary-color, #6c757d);
+}
+.qpractice-summary .qpractice-percent-col,
+.qpractice-report-by-category .qpractice-percent-col{
+    min-width: 10rem;
+}
+.qpractice-summary .qpractice-percent,
+.qpractice-report-by-category .qpractice-percent{
+    min-width: 3rem;
+    text-align: right;
+}
