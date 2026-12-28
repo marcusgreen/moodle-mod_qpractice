@@ -27,7 +27,6 @@
     * none
 
     Context variables required for this template:
-    * intro string Optional formatted activity introduction HTML.
     * actions array List of action cards.
       * url string Destination URL.
       * title string Card heading and button label.
@@ -37,7 +36,6 @@
 
     Example context (json):
     {
-        "intro": "<p>Practise your exam questions.</p>",
         "actions": [
             {
                 "url": "https://example.com/mod/qpractice/startattempt.php?id=1",
@@ -49,9 +47,6 @@
         ]
     }
 }}
-{{#intro}}
-    <div class="generalbox qpractice-intro">{{{intro}}}</div>
-{{/intro}}
 <div id="buttons" class="qpractice-actions row">
     {{#actions}}
         <div class="col-12 col-md-4 mb-3">

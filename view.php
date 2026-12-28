@@ -61,6 +61,8 @@ $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_context($context);
 
 $canview = has_capability('mod/qpractice:view', $context);
+$canattempt = has_capability('mod/qpractice:attempt', $context);
+$canviewall = has_capability('mod/qpractice:viewallreports', $context);
 
 $createurl = new moodle_url('/mod/qpractice/startattempt.php', ['id' => $cm->id]);
 $createtext = get_string('createurl', 'qpractice');
@@ -87,7 +89,7 @@ if ($latestsession) {
 $actions = [];
 
 // Continue an unfinished session (primary action when present).
-if ($inprogress) {
+if ($canattempt && $inprogress) {
     $continueurl = new moodle_url('/mod/qpractice/attempt.php', ['id' => $latestsession->id]);
     $actions[] = [
         'url' => $continueurl->out(false),
@@ -99,34 +101,38 @@ if ($inprogress) {
 }
 
 // Start a new session.
-$actions[] = [
-    'url' => $createurl->out(false),
-    'title' => $createtext,
-    'description' => get_string('createurl_desc', 'qpractice'),
-    'icon' => $OUTPUT->pix_icon('t/add', '', 'moodle', ['class' => 'qpractice-action-icon']),
-    'btnclass' => $inprogress ? 'btn-secondary' : 'btn-primary',
-];
-
-// View past sessions (only if the user has run at least one).
-if ($latestsession) {
+if ($canattempt) {
     $actions[] = [
-        'url' => $reporturl->out(false),
-        'title' => $reporttext,
-        'description' => get_string('reporturl_desc', 'qpractice'),
-        'icon' => $OUTPUT->pix_icon('i/report', '', 'moodle', ['class' => 'qpractice-action-icon']),
-        'btnclass' => 'btn-secondary',
+        'url' => $createurl->out(false),
+        'title' => $createtext,
+        'description' => get_string('createurl_desc', 'qpractice'),
+        'icon' => $OUTPUT->pix_icon('t/add', '', 'moodle', ['class' => 'qpractice-action-icon']),
+        'btnclass' => $inprogress ? 'btn-secondary' : 'btn-primary',
     ];
 }
 
+// View past sessions: everyone's for teachers, otherwise only if the user has run at least one.
+if ($canviewall || ($latestsession && has_capability('mod/qpractice:viewmyreport', $context))) {
+    $actions[] = [
+        'url' => $reporturl->out(false),
+        'title' => $reporttext,
+        'description' => get_string($canviewall ? 'reporturlall_desc' : 'reporturl_desc', 'qpractice'),
+        'icon' => $OUTPUT->pix_icon('i/report', '', 'moodle', ['class' => 'qpractice-action-icon']),
+        'btnclass' => $canattempt ? 'btn-secondary' : 'btn-primary',
+    ];
+}
+
+// The activity header already shows the description.
 $templatecontext = [
-    'intro' => trim(strip_tags($qpractice->intro))
-        ? format_module_intro('qpractice', $qpractice, $cm->id)
-        : '',
     'actions' => $actions,
 ];
 
 echo $OUTPUT->header();
-echo $OUTPUT->render_from_template('mod_qpractice/view', $templatecontext);
+if ($actions) {
+    echo $OUTPUT->render_from_template('mod_qpractice/view', $templatecontext);
+} else {
+    echo $OUTPUT->notification(get_string('cannotattempt', 'qpractice'), \core\output\notification::NOTIFY_INFO);
+}
 
 // Finish the page.
 echo $OUTPUT->footer();
