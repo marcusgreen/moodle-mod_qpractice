@@ -1,4 +1,4 @@
-### Moodle Question practice Next release
+### Moodle Question practice 2.0.0 Dec 2026
 
 Requires Moodle 5.2.
 
