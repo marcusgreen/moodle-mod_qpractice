@@ -132,4 +132,44 @@ final class answer_test extends \advanced_testcase {
         $this->assertEquals($empty->id, qpractice_current_path_category($qpractice->id, $session->userid));
         $this->assertCount(1, qpractice_get_path_history($qpractice->id, $session->userid));
     }
+
+    /**
+     * Answers are shuffled only when the question says so, and keep their order in a session.
+     *
+     * @covers ::get_next_question
+     */
+    public function test_answers_follow_shuffle_setting(): void {
+        global $DB;
+        [$qpractice, $session] = $this->start_session(0);
+        $categoryid = $DB->get_field('qpractice_categories', 'categoryid', ['qpracticeid' => $qpractice->id]);
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $expected = [];
+        foreach ([1, 0] as $shuffle) {
+            $question = $generator->create_question(
+                'multichoice',
+                'one_of_four',
+                ['category' => $categoryid, 'shuffleanswers' => $shuffle]
+            );
+            $expected[$question->id] = $shuffle;
+        }
+
+        $quba = \question_engine::load_questions_usage_by_activity($session->questionusageid);
+        foreach ($expected as $unused) {
+            $slot = get_next_question($session->id, $quba);
+            $question = $quba->get_question($slot, false);
+            $this->assertEquals($expected[$question->id], $question->shuffleanswers);
+
+            $order = $question->get_order($quba->get_question_attempt($slot));
+            if (!$expected[$question->id]) {
+                $this->assertSame(array_keys($question->answers), $order);
+            }
+            $reloaded = \question_engine::load_questions_usage_by_activity($session->questionusageid);
+            $this->assertEquals(
+                $order,
+                $reloaded->get_question($slot, false)->get_order($reloaded->get_question_attempt($slot))
+            );
+            unset($expected[$question->id]);
+        }
+        $this->assertSame([], $expected);
+    }
 }

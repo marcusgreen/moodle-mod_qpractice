@@ -457,16 +457,15 @@ function get_next_question(int $sessionid, question_usage_by_activity $quba): ?i
     if (!empty($session->wrongonly)) {
         $incorrectids = qpractice_get_incorrect_questionids($qpractice->id, $session->userid);
         $available = array_intersect(get_available_questions_from_categories($categories), $incorrectids);
-        $questionid = choose_other_question_from_ids($available, $results);
+        $question = choose_other_question_from_ids($available, $results);
     } else {
-        $questionid = choose_other_question($categories, $results);
+        $question = choose_other_question($categories, $results);
     }
 
-    if ($questionid == null) {
+    if ($question === null) {
         return null;
     }
 
-    $question = question_bank::load_question($questionid->id, false);
     $slot = $quba->add_question($question);
     $quba->start_question($slot);
     question_engine::save_questions_usage_by_activity($quba);

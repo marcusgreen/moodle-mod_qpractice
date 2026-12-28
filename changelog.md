@@ -1,5 +1,8 @@
 ### Unreleased
 
+- Answers are shuffled when the question is set to shuffle them. They were always shown in the
+  order they were written.
+- The first answer to a "Select one" question is no longer hidden on recent Moodle versions.
 - The settings form shows only the current course's question banks, with a drop-down to choose
   another course, so it loads faster on sites with many shared question banks. Banks already
   in use are always shown.
