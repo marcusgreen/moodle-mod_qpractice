@@ -30,7 +30,7 @@
       "step": "installMoodlePlugin",
       "pluginType": "mod",
       "pluginName": "qpractice",
-      "url": "https://github.com/marcusgreen/moodle-mod_qpractice/archive/refs/heads/feature/category-path.zip"
+      "url": "https://github.com/marcusgreen/moodle-mod_qpractice/archive/refs/heads/main.zip"
     },
     {
       "step": "installMoodlePlugin",

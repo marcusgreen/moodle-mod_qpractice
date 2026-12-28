@@ -53,6 +53,13 @@
 }
 .qpractice label {padding-right:0.24em; display: inline; float: left; } label:after { content: "" }
 
+/* Multiple choice answers start below the floated "Select one:" legend. Bootstrap clears
+   only the element right after a legend, which since MDL-89285 is a hidden input, so the
+   first answer was pushed out of view. */
+.qpractice .que .ablock .answer {
+    clear: both;
+}
+
 /* Category path stages on the settings form: separate each stage (after the first) visually. */
 #page-mod-qpractice-mod [id^="fgroup_id_pathstageactions_"] ~ [id^="fitem_id_pathstageheading_"] {
     border-top: 1px solid var(--bs-border-color, #dee2e6);
