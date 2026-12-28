@@ -27,6 +27,18 @@ either:
 - a shared bank higher up the course category tree (or at site level) that you have
   permission to use.
 
+The settings form shows the question banks of the course the activity is in. To use
+another course's banks, choose it from the **Course** drop-down under **Categories**. It
+lists courses in the same course category or one above it, and the site front page, if
+they have shared banks you may use. Without any, there is no **Course** drop-down.
+
+Changing the course keeps everything you have entered. Question banks with categories you
+have selected stay in the list whichever course you choose, with their course's name
+after them, so you can mix categories from several courses.
+
+If an activity uses categories from a question bank you do not have access to, the form
+says how many, and keeps them when you save.
+
 If no banks are found, the settings form shows the warning
 *"No question banks/categories found"*.
 

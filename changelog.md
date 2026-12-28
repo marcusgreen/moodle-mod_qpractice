@@ -1,5 +1,9 @@
 ### Unreleased
 
+- The settings form shows only the current course's question banks, with a drop-down to choose
+  another course, so it loads faster on sites with many shared question banks. Banks already
+  in use are always shown.
+- Saving an activity no longer removes categories from question banks the teacher cannot use.
 - Choosing categories on the settings form is easier: select a category with everything inside
   it, only what is inside it, or a whole question bank, and filter categories by name.
 - A category with others inside it shows the total number of questions, as well as its own, on
