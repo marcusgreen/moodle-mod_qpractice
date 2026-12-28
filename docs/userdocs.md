@@ -44,11 +44,27 @@ If no banks are found, the settings form shows the warning
 Leave **Enable category path** unticked.
 
 - Tick the question categories students may practise from. The number in brackets
-  after each category is how many questions it holds. Hover over a category name to
+  after each category is how many questions it holds. A category with others inside it
+  also shows the total, so *Grammar (1, 4 in total)* has 1 question of its own and 3 in
+  the categories inside it. Hover over a category name to
   see its description, if it has one.
 - If more than one question bank is available, use the **Question bank** drop-down to
-  switch between them. Categories you ticked in other banks stay ticked.
-- **Select all / none** ticks or clears every category.
+  switch between them. The number after each bank is how many questions it holds in all
+  its categories. Categories you ticked in other banks stay ticked.
+- Ticking a category selects only that category, not those inside it. To select more at
+  once, use the **Select** menu beside a category that has others inside it:
+  - **This and all inside** ticks the category and everything under it.
+  - **All inside, not this one** ticks everything under it and clears the category itself.
+  - **Clear this and all inside** clears the category and everything under it.
+- **Select all** and **Clear all** change every category in the question bank being shown.
+  Other question banks are not changed.
+- **Filter categories** shows only the categories whose name contains what you type, with
+  the categories they are inside. The buttons become **Select matches** and
+  **Clear matches**, and change only the matching categories. The **Select** menus still
+  change everything inside their category, including categories the filter has hidden.
+- The menus and **Select all** leave out categories with no questions. You can still tick
+  one yourself, for example if you will add questions to it later.
+- Categories added to the question bank later are not selected automatically.
 - You must select at least one category.
 
 When a student starts a session, they pick one or more of these categories to draw
@@ -79,7 +95,8 @@ For each stage set:
 
 Click the arrow beside **Search categories** to browse the list. Categories are grouped by
 question bank, and sub-categories are indented under their parent. The number after each name
-is how many questions it has. Categories in grey have no questions of their own and are there
+is how many questions it has, followed by the total including its sub-categories if it has any.
+A stage uses only the category's own questions. Categories in grey have no questions of their own and are there
 to show the structure, so they cannot be used for a stage.
 
 ![Stage 1 category list, with Present tense, Past tense and Future tense indented under Tenses, which is indented under Grammar](images/path-category-picker.png)
@@ -223,7 +240,7 @@ When you open the activity you see up to three options:
 On the **Setup Practice** page:
 
 1. **Category**:
-   - If your teacher lets you choose, tick one or more categories.
+   - If your teacher lets you choose, tick one or more categories, or **Select all**.
    - If there is only one category, or your teacher has set up a category path, the
      category is chosen for you and just shown on screen.
 2. **Behaviour**: choose how questions behave, for example whether you get one try

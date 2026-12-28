@@ -86,6 +86,26 @@ final class startattempt_form_test extends \advanced_testcase {
     }
 
     /**
+     * Select all is offered when there are several categories, and is not itself saved as one.
+     */
+    public function test_select_all(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $behaviours = ['deferredfeedback' => 'Deferred feedback'];
+        $this->assertStringNotContainsString('selectall', $this->make_form($behaviours, [])->render());
+
+        \mod_qpractice_startattempt_form::mock_submit(['selectall' => ['all' => 1], 'categories' => [5 => 1, 6 => 1]]);
+        $form = new \mod_qpractice_startattempt_form(null, [
+            'categories' => [(object) ['categoryid' => 5, 'name' => 'Cat'], (object) ['categoryid' => 6, 'name' => 'Dog']],
+            'behaviours' => $behaviours,
+            'instanceid' => 1,
+        ]);
+        $this->assertStringContainsString('name="selectall[all]"', $form->render());
+        $this->assertSame([5, 6], array_keys($form->get_data()->categories));
+    }
+
+    /**
      * A submitted instance id is ignored, as are categories the activity does not offer.
      */
     public function test_submitted_instance_and_categories_cannot_be_altered(): void {

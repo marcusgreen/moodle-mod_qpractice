@@ -1,0 +1,42 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_qpractice/category_branch
+
+    Menu to select or clear a category and those inside it, shown beside a category that
+    has others inside it on the settings form.
+
+    Context variables required for this template:
+    * name - The category name, as plain text.
+
+    Example context (json):
+    {
+        "name": "Grammar"
+    }
+}}
+<span class="qp-category-branch dropdown d-inline-block">
+    <button type="button" class="btn btn-sm btn-link dropdown-toggle py-0" data-bs-toggle="dropdown" aria-expanded="false">
+        <span aria-hidden="true">{{#str}}categorybranch, mod_qpractice{{/str}}</span>
+        <span class="visually-hidden">{{#str}}categorybranchfor, mod_qpractice, {{name}}{{/str}}</span>
+    </button>
+    <span class="dropdown-menu">
+        <button type="button" class="dropdown-item" data-action="qp-branch-all">{{#str}}categorybranchall, mod_qpractice{{/str}}</button>
+        <button type="button" class="dropdown-item" data-action="qp-branch-inside">{{#str}}categorybranchinside, mod_qpractice{{/str}}</button>
+        <button type="button" class="dropdown-item" data-action="qp-branch-clear">{{#str}}categorybranchclear, mod_qpractice{{/str}}</button>
+    </span>
+    <span class="small text-muted" data-region="qp-branch-count"></span>
+</span>
