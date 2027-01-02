@@ -1,5 +1,6 @@
 ### Unreleased
 
+- The page for starting a session has a help button explaining the choices on it.
 - Answers are shuffled when the question is set to shuffle them. They were always shown in the
   order they were written.
 - The first answer to a "Select one" question is no longer hidden on recent Moodle versions.

@@ -237,6 +237,13 @@ $string['sessionid'] = 'sessionid';
 $string['sessioninprogress'] = 'In progress';
 $string['sessionsummary'] = 'Session summary';
 $string['setuppractice'] = 'Setup Practice';
+$string['setuppractice_help'] = 'Choose what to practise, then select "Start Practice".
+
+* **Category**: the topics your questions come from. If you can choose, select at least one.
+* **Behaviour**: how you answer questions and when you get feedback, for example straight after each answer, or with hints and another try.
+* **Only give me questions I previously got wrong**: shown if this activity allows it and you have questions to try again.
+
+Starting a new session finishes any session you still have in progress in this activity.';
 $string['shareofquestions'] = 'Share of questions';
 $string['showpathhistory'] = 'Show completed stages';
 $string['showpathhistory_help'] = 'When enabled, students practising on the category path see a list of every stage they have completed, with the score they reached on each, as well as their current stage. When disabled, they see only their current stage.';

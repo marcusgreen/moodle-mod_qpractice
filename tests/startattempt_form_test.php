@@ -106,6 +106,17 @@ final class startattempt_form_test extends \advanced_testcase {
     }
 
     /**
+     * The form heading has a help button.
+     */
+    public function test_help_button(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $html = $this->make_form(['deferredfeedback' => 'Deferred feedback'], [])->render();
+        $this->assertStringContainsString(get_string('helpprefix2', '', get_string('setuppractice', 'qpractice')), $html);
+    }
+
+    /**
      * A submitted instance id is ignored, as are categories the activity does not offer.
      */
     public function test_submitted_instance_and_categories_cannot_be_altered(): void {

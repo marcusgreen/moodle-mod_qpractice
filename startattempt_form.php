@@ -50,6 +50,7 @@ class mod_qpractice_startattempt_form extends moodleform {
         /* Stops headers being collapsible */
         $mform->setDisableShortForms(true);
         $mform->addElement('header', 'general', get_string('setuppractice', 'qpractice'));
+        $mform->addHelpButton('general', 'setuppractice', 'qpractice');
         $mform->setType('eranchor', PARAM_TEXT);
         $categories = $this->_customdata['categories'];
         $pathmode = !empty($this->_customdata['pathmode']);
