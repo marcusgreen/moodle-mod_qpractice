@@ -117,6 +117,24 @@ final class startattempt_form_test extends \advanced_testcase {
     }
 
     /**
+     * With no categories there is a message and a way back, but nothing to start.
+     */
+    public function test_no_categories(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $form = new \mod_qpractice_startattempt_form(null, [
+            'categories' => [],
+            'behaviours' => ['deferredfeedback' => 'Deferred feedback'],
+            'instanceid' => 1,
+        ]);
+        $html = $form->render();
+        $this->assertStringContainsString('alert alert-info', $html);
+        $this->assertStringContainsString('name="cancel"', $html);
+        $this->assertStringNotContainsString('name="submitbutton"', $html);
+    }
+
+    /**
      * A submitted instance id is ignored, as are categories the activity does not offer.
      */
     public function test_submitted_instance_and_categories_cannot_be_altered(): void {

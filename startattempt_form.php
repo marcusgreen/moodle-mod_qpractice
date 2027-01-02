@@ -52,18 +52,24 @@ class mod_qpractice_startattempt_form extends moodleform {
         $mform->addElement('header', 'general', get_string('setuppractice', 'qpractice'));
         $mform->addHelpButton('general', 'setuppractice', 'qpractice');
         $mform->setType('eranchor', PARAM_TEXT);
+        $mform->addElement('hidden', 'id', 0);
+        $mform->setType('id', PARAM_INT);
         $categories = $this->_customdata['categories'];
         $pathmode = !empty($this->_customdata['pathmode']);
         if (!$categories) {
-            $mform->addElement('static', 'category', get_string('category'), get_string('nomorequestions', 'qpractice'));
-        } else if ($pathmode || count($categories) == 1) {
+            // Nothing to practise, so the only thing to offer is the way back.
+            $message = \html_writer::div(get_string('nomorequestions', 'qpractice'), 'alert alert-info');
+            $mform->addElement('html', $message);
+            $mform->addElement('cancel');
+            return;
+        }
+        if ($pathmode || count($categories) == 1) {
             // Path mode (or only one category available): nothing to choose, the category
-            // is fixed, so just show it and submit it as a hidden checkbox.
+            // is fixed, so just show it and submit it as a hidden field.
             $category = reset($categories);
             $mform->addElement('static', 'category', get_string('category'), $category->name);
-            $categoryelement[] = $mform->createElement('advcheckbox', $category->categoryid, null, null, ['hidden=true']);
-
-            $mform->addGroup($categoryelement, 'categories');
+            $mform->addElement('hidden', "categories[$category->categoryid]", 1);
+            $mform->setType("categories[$category->categoryid]", PARAM_INT);
         } else {
             // Kept out of the categories group, so it is not submitted as a category.
             $PAGE->requires->js_call_amd('core/checkbox-toggleall', 'init');
@@ -84,7 +90,8 @@ class mod_qpractice_startattempt_form extends moodleform {
                     'data-togglegroup' => 'qpractice-categories',
                 ]);
             }
-            $mform->addGroup($cbx, 'categories', get_string('category'));
+            // The group is a wrapping flex row, so a full width separator puts each category on its own line.
+            $mform->addGroup($cbx, 'categories', get_string('category'), '<div class="w-100"></div>');
         }
         $behaviours = $this->_customdata['behaviours'];
         if (count($behaviours) == 1) {
@@ -100,9 +107,6 @@ class mod_qpractice_startattempt_form extends moodleform {
         }
 
         $this->add_action_buttons(true, get_string('startpractice', 'qpractice'));
-
-        $mform->addElement('hidden', 'id', 0);
-        $mform->setType('id', PARAM_INT);
     }
 
     /**
