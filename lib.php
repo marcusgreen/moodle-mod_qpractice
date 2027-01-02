@@ -604,10 +604,10 @@ function qpractice_user_complete($course, $user, $mod, $qpractice) {
 /**
  * Always returns false (?)
  *
- * @param ? $course - not an int; called by block_recent_activity with $PAGE->course (see pagelib.php)
+ * @param stdClass $course The course object, as passed by block_recent_activity.
  * @param bool $viewfullnames
  * @param int $timestart
- * @return void
+ * @return bool
  */
 function qpractice_print_recent_activity($course, bool $viewfullnames, int $timestart) {
     return false;  // True if anything was printed, otherwise false.

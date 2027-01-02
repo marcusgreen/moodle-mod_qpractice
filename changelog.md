@@ -1,5 +1,7 @@
 ### Unreleased
 
+- The Recent activity block no longer causes an error in courses with a Question Practice activity.
+  Thanks to Nick Phillips.
 - The page for starting a session has a help button explaining the choices on it.
 - That page lists each category on its own line, in a box that scrolls when the list is long, and
   no longer offers "Start Practice" when there are no categories to practise.
